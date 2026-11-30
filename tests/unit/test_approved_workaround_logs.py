@@ -68,11 +68,10 @@ def test_software_timeout_logged(ctrl, caplog):
 def test_home_load_16000_logged(ctrl, caplog):
     regs = [0] * 14
     regs[6] = 1200  # 15506 quantised
-    resp1 = b'\x00' * 9 + struct.pack('>14H', *regs)
-    resp2 = b'\x00' * 9 + struct.pack('>H', 1234)
-    sock = MagicMock()
-    sock.recv.side_effect = [resp1, resp2, resp1, resp2]
-    ctrl.dev.client.socket = sock
+    resp1 = struct.pack('>14H', *regs)
+    resp2 = struct.pack('>H', 1234)
+    # Extension reads go through client.read on the shared connection (#134)
+    ctrl.dev.client.read.side_effect = [resp1, resp2, resp1, resp2]
     with caplog.at_level(logging.DEBUG, logger='franklinwh_modbus.controller'):
         assert ctrl._read_extension_solar()['home_load_ext'] == 1234
         ctrl._read_extension_solar()

@@ -28,6 +28,7 @@ finally:
 | Call | What it does | Writes? |
 |---|---|---|
 | `connect()` | Opens the TCP session, scans for the "SunS" marker and models, and reads the M702 power ratings. **Never writes** (since 0.9.6). | No |
+| `FranklinWHController(..., persistent=True)` | One connection, one request at a time: every call shares one socket under a lock, so threads can share a controller. `persistent=False` closes the socket after each call, so another Modbus client can use the aGate between calls (it takes one client at a time). | No |
 | `disconnect()` | Closes the session. | No |
 | `is_connected()` | Reads the "SunS" marker to check the link. | No |
 | `reconnect()` | Closes and reopens the session and rescans. | No |
@@ -293,19 +294,28 @@ The full register list, with access, units, library accessors and evidence, is o
 ### 8.3 Reading them yourself
 
 ```python
-import struct
+from franklinwh_modbus import codec, ModbusExceptionError, ModbusIOError, EXTENSION_REGISTRY
 
-def read_ext(ctrl, pdu, count=1):
-    """FC3 read of extension holding registers at their PDU address."""
-    sock = ctrl.dev.client.socket
-    sock.sendall(struct.pack('>HHHBBHH', 0, 0, 6, ctrl.unit_id, 3, pdu, count))
-    resp = sock.recv(9 + 2 * count)
-    if resp[7] & 0x80:                      # exception response
-        raise IOError(f"Modbus exception {resp[8]} at PDU {pdu}")
-    return list(struct.unpack(f'>{count}H', resp[9:9 + 2 * count]))
+mode_raw, sc_reserve, tou_reserve = ctrl.read_registers(15507, 3)    # FC03, PDU address
 
-mode_raw, sc_reserve, tou_reserve = read_ext(ctrl, 15507, 3)
+regs = ctrl.read_register_ranges([(15500, 14), (16000, 2)])          # {address: raw uint16}
+pv_wh = codec.decode([regs[15510], regs[15511]], 'uint32')           # high word first
+battery_w = codec.decode(ctrl.read_registers(15013, 1), 'int16')     # signed
+
+try:
+    ctrl.read_registers(40000, 2)
+except ModbusExceptionError as e:     # the aGate refused: e.code (2 = illegal address)
+    print(e.code, e.address, e.count)
+except ModbusIOError as e:            # no usable reply (after one reconnect and retry)
+    print(e)
 ```
+
+| Call | What it does |
+|---|---|
+| `read_registers(addr, count, table='holding')` | FC03 (or FC04 with `table='input'`) on the shared connection. Splits reads over 125 registers. Returns raw uint16 values. Raises instead of returning `{}`, and doesn't change `consecutive_failures` or `last_error`. |
+| `read_register_ranges(ranges, gap=8)` | Reads several `(addr, count)` ranges in as few requests as possible: ranges up to `gap` registers apart share one request. Use `gap=0` where the registers between them may not exist (exception 2). |
+| `codec.decode(regs, type, word_order='big', sf=0, na=False)` / `codec.encode(...)` | int16, uint16, int32, uint32, float32. `na=True` turns SunSpec "not implemented" values into `None`. |
+| `EXTENSION_REGISTRY` | The extension registers this library publishes: name, type, scale, units, `access` (`'R'` for all) and `status`, with the `firmware_quirks.json` entry that holds the evidence. |
 
 Prefer `read_native_mode()` and `read_solar_status()`, which already do this and handle failures. Use your own reads only for registers the library doesn't wrap.
 

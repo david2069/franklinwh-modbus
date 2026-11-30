@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Library-owned register reads (#134). `read_registers(addr, count, table='holding'|'input')` and `read_register_ranges(ranges, gap=8)` read raw registers on the controller's connection; reads over 125 registers are split, and nearby ranges are merged into one request. They raise `ModbusExceptionError` (with the Modbus exception `.code`) or `ModbusIOError` instead of returning `{}`. A new `franklinwh_modbus.codec` module encodes and decodes int16, uint16, int32, uint32 and float32, with word order and scale factor. `EXTENSION_REGISTRY` is exported and now lists 15500–15509, 15510, 15512, 16000 and 16001 with `access` (`'R'` for all), `status` and the `firmware_quirks.json` entry behind each.
+- `FranklinWHController(persistent=True)`: one socket shared by every call, opened after the scan, under a re-entrant lock so threads can share a controller. After a socket error a register read reconnects and retries once (the aGate drops idle sessions after about 10 s). `persistent=False` closes the socket after each call so other Modbus clients can use the aGate.
+
+### Changed
+- The extension reads in `read_solar_status()` and `read_native_mode()` now use the shared connection. They no longer close and reopen the TCP session on every call (#53).
+
 ### Fixed
 - `read_solar_status()`: a poll where every discovered model fails and the extension read returns nothing is now a failed read. It reconnects and retries, then returns `{}` and counts in `consecutive_failures`, like the other reads. Before, it returned `{'partial': ['502', '714']}` and counted as a successful read, so a dead link looked live. Code that treated `partial` alone as "no reply" should also check for `{}` (#150).
 

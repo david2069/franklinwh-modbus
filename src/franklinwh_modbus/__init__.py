@@ -33,6 +33,9 @@ from .schedule import TOUSchedule, DEFAULT_SCHEDULE
 
 from .controller import FranklinWHController
 from .write_trace import WriteRecord
+from .errors import ModbusExceptionError, ModbusIOError
+from .constants import EXTENSION_REGISTRY
+from . import codec
 
 from .modes import VirtualModeController, run_with_signal_handling
 
@@ -61,6 +64,11 @@ __all__ = [
     # Controller
     'FranklinWHController',
     'WriteRecord',
+    # Register I/O (#134)
+    'ModbusExceptionError',
+    'ModbusIOError',
+    'EXTENSION_REGISTRY',
+    'codec',
     # Modes
     'VirtualModeController',
     'run_with_signal_handling',
