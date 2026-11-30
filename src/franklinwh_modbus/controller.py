@@ -5,6 +5,7 @@ This module provides the FranklinWHController class for direct Modbus
 communication with FranklinWH aGate battery systems.
 """
 
+import functools
 import logging
 import time
 import struct
@@ -13,6 +14,7 @@ import warnings
 from typing import Callable, Dict, Any, Optional, Tuple, List, Union
 
 from . import write_trace as _wt
+from .errors import ModbusExceptionError, ModbusIOError
 from .types import BatteryCommand, ControlMode, HealthStatus, ONGRID_MODES
 from .constants import DISCLAIMER, get_pics_enum_desc
 
@@ -37,6 +39,29 @@ CLOUD_API_AVAILABLE = False
 # What M701 MnAlrmInfo always reads on V10R01B04D00 and V12R02B60D00: a fixed
 # placeholder, not alarm text (#136, firmware_quirks.json m701_mnalrminfo).
 MNALRMINFO_PLACEHOLDER = "Manufacturer custom error info"
+
+# Largest read in one request (Modbus limit for FC03/FC04)
+MAX_READ_COUNT = 125
+_TABLES = {'holding': 3, 'input': 4}
+
+
+def _io(method):
+    """Run a controller method under the I/O lock (#134).
+
+    The lock is re-entrant, so I/O methods may call each other. With
+    persistent=False the socket is closed when the outermost call returns.
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._io_lock:
+            self._io_depth += 1
+            try:
+                return method(self, *args, **kwargs)
+            finally:
+                self._io_depth -= 1
+                if self._io_depth == 0 and not self.persistent:
+                    self._close_socket()
+    return wrapper
 
 
 def _sunspec_symbols(model_id: int, point: str, group: Optional[str] = None) -> Dict[int, str]:
@@ -120,6 +145,7 @@ class FranklinWHController:
         max_charge_w: Optional[float] = None,
         max_discharge_w: Optional[float] = None,
         write_trace: Optional[Callable[['_wt.WriteRecord'], None]] = None,
+        persistent: bool = True,
     ):
         if not SUNSPEC_AVAILABLE:
             raise ImportError("sunspec2 package is required. Install with: pip install sunspec2")
@@ -139,6 +165,12 @@ class FranklinWHController:
         self._override_max_discharge_w = max_discharge_w
         self.dev: Optional[SunSpecModbusClientDeviceTCP] = None
         self.models: dict = {}
+        # One connection, one request at a time (#134). persistent=True keeps the
+        # socket open between calls; False closes it after each call, so other
+        # Modbus clients can use the aGate (it takes one client at a time).
+        self.persistent = persistent
+        self._io_lock = threading.RLock()
+        self._io_depth = 0
         # The last write that raised, so a refusal can be logged with its frame (#114 A4)
         self._failed_write: Optional[Tuple[int, bytes]] = None
         # Opt-in record of every write and the aGate's reply (#124).
@@ -171,6 +203,7 @@ class FranklinWHController:
             'tou_reserve': {'writable': False, 'error': None},
         }
         
+    @_io
     def connect(self) -> bool:
         """Connect and scan for models."""
         try:
@@ -200,6 +233,8 @@ class FranklinWHController:
                 int(k) if str(k).isdigit() else k: v 
                 for k, v in self.dev.models.items()
             }
+            # scan() closes its socket when done; open the shared one now (#134)
+            self._open_socket()
             
             numeric_models = [k for k in self.models.keys() if isinstance(k, int)]
             logger.debug(f"Found models: {sorted(numeric_models)}")
@@ -251,6 +286,7 @@ class FranklinWHController:
         except Exception as e:
             logger.debug(f"Orphan check failed (non-critical): {e}")
     
+    @_io
     def test_extension_writability(self) -> Dict[str, Any]:
         """
         Test writability of FranklinWH extension registers. WRITES TO THE DEVICE.
@@ -411,6 +447,7 @@ class FranklinWHController:
         """Get the results of the extension write test."""
         return self._extension_write_results.copy()
     
+    @_io
     def disconnect(self):
         """Close connection."""
         if self.dev:
@@ -424,6 +461,98 @@ class FranklinWHController:
             self.dev = None
             logger.debug("Disconnected")
     
+    def _open_socket(self):
+        """Open the shared socket now when persistent, so every request reuses it (#134)."""
+        if not self.persistent or self.dev is None:
+            return
+        try:
+            self.dev.client.connect()
+        except Exception as e:
+            # The scan or the next read reports the failure
+            logger.debug(f"Could not open the Modbus socket: {e}")
+
+    def _close_socket(self):
+        """Close the shared socket, keeping the scanned models (#134)."""
+        client = getattr(self.dev, 'client', None) if self.dev else None
+        if client is not None:
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+
+    @_io
+    def read_registers(self, addr: int, count: int, table: str = 'holding') -> List[int]:
+        """Read raw registers: FC03 (table='holding') or FC04 (table='input') (#134).
+
+        addr is a PDU address (base 0), as everywhere in this library. Reads
+        over 125 registers are split. Returns raw uint16 values; decode them
+        with franklinwh_modbus.codec.
+
+        Raises ModbusExceptionError (with .code) when the aGate answers with
+        an exception, and ModbusIOError when there is no usable reply. After a
+        socket error it reconnects and retries once: the aGate drops a session
+        that has been idle for about 10 s. Does not update the link-health
+        counters (consecutive_failures, last_error) used by the status reads.
+        """
+        if table not in _TABLES:
+            raise ValueError(f"table must be 'holding' or 'input', not {table!r}")
+        if count < 1 or addr < 0 or addr + count > 0x10000:
+            raise ValueError(f"invalid range: address {addr}, count {count}")
+        if self.dev is None:
+            raise ModbusIOError("not connected", addr, count)
+        client = self.dev.client
+        for attempt in (1, 2):
+            try:
+                data = client.read(addr, count, op=_TABLES[table])
+            except ModbusClientException as e:
+                code = _wt.exception_code_from(e)
+                if code is None:
+                    raise ModbusIOError(f"read {addr} x{count}: {e}", addr, count) from e
+                raise ModbusExceptionError(code, addr, count) from e
+            except Exception as e:
+                self._close_socket()
+                if attempt == 1:
+                    logger.debug(f"Read {addr} x{count} failed ({e}); reconnecting once")
+                    self._open_socket()
+                    continue
+                raise ModbusIOError(f"read {addr} x{count}: {e}", addr, count) from e
+            if len(data) != count * 2:
+                raise ModbusIOError(f"read {addr} x{count}: short response "
+                                    f"({len(data)} of {count * 2} bytes)", addr, count)
+            return list(struct.unpack(f'>{count}H', data))
+
+    @_io
+    def read_register_ranges(self, ranges, gap: int = 8,
+                             table: str = 'holding') -> Dict[int, int]:
+        """Read several (addr, count) ranges in as few requests as possible (#134).
+
+        Ranges no more than gap registers apart are read in one request (the
+        registers in between are read and dropped); each request is at most
+        125 registers. Use gap=0 where the registers between ranges may not
+        exist, since reading them can return exception 2. Returns
+        {address: raw uint16} for the requested addresses only. Raises as
+        read_registers() does; nothing is returned if any request fails.
+        """
+        wanted = []
+        for addr, count in ranges:
+            if count < 1 or addr < 0 or addr + count > 0x10000:
+                raise ValueError(f"invalid range: address {addr}, count {count}")
+            wanted.append((addr, addr + count))
+        spans: List[List[int]] = []
+        for start, end in sorted(wanted):
+            if spans and start <= spans[-1][1] + gap:
+                spans[-1][1] = max(spans[-1][1], end)
+            else:
+                spans.append([start, end])
+        values: Dict[int, int] = {}
+        for start, end in spans:
+            for chunk in range(start, end, MAX_READ_COUNT):
+                n = min(MAX_READ_COUNT, end - chunk)
+                for i, v in enumerate(self.read_registers(chunk, n, table)):
+                    values[chunk + i] = v
+        return {a: values[a] for start, end in wanted for a in range(start, end)}
+
+    @_io
     def is_connected(self) -> bool:
         """Check if connection is alive."""
         if self.dev is None:
@@ -435,6 +564,7 @@ class FranklinWHController:
         except Exception:
             return False
     
+    @_io
     def reconnect(self) -> bool:
         """Reconnect to the aGate."""
         logger.info("Attempting to reconnect...")
@@ -452,6 +582,7 @@ class FranklinWHController:
             )
             self._track_writes()
             self.dev.scan()
+            self._open_socket()
             
             # Rebuild models dict
             self.models = {
@@ -701,6 +832,7 @@ class FranklinWHController:
         dcw = getattr(getattr(m714, 'DCW', None), 'value', None)
         return dcw * (10 ** sf_w) if dcw is not None else 0
 
+    @_io
     def read_battery_status(self) -> dict:
         """Read current battery status from Model 713 and 714.
         
@@ -818,6 +950,7 @@ class FranklinWHController:
             self._record_read_failure('battery status', e)
             return {}
     
+    @_io
     def read_grid_status(self) -> dict:
         """Read grid status from Model 701.
         
@@ -931,6 +1064,7 @@ class FranklinWHController:
             self._record_read_failure('grid status', e)
             return {}
     
+    @_io
     def read_solar_status(self) -> dict:
         """Read solar status from Model 502 (AC output), Model 714 (battery DC), and extensions.
 
@@ -1015,30 +1149,14 @@ class FranklinWHController:
     def _read_extension_solar(self) -> Optional[dict]:
         """Read FranklinWH extension registers for solar (15500-15513).
         
-        Uses raw Modbus TCP socket because SunSpec2 client remaps addresses
-        and fails on FranklinWH proprietary extension registers.
+        Reads through read_registers() on the shared connection (#134).
         
         Home load is sourced from undocumented register 16000 which provides
         ~1W precision vs ~100W quantization at 15506. Falls back to 15506
         if 16000 read fails. Discovered 2026-03-15 by accidental typo.
         """
         try:
-            client = self.dev.client
-            client.connect()
-            sock = client.socket
-            if not sock:
-                return None
-            
-            # Raw Modbus TCP: read 14 registers starting at 15500
-            req = struct.pack('>HHHBBHH', 0, 0, 6, self.unit_id, 3, 15500, 14)
-            sock.settimeout(self.timeout)
-            sock.sendall(req)
-            resp = sock.recv(256)
-            
-            if len(resp) < 37:  # 9 header + 14*2 bytes
-                return None
-            
-            regs = list(struct.unpack('>14H', resp[9:37]))
+            regs = self.read_registers(15500, 14)
             
             pv_total = regs[2] if len(regs) > 2 else 0
             pv_proximal = regs[3] if len(regs) > 3 else 0
@@ -1054,14 +1172,10 @@ class FranklinWHController:
             home_load = home_load_quantized  # fallback
             source = 15506
             try:
-                req2 = struct.pack('>HHHBBHH', 0, 0, 6, self.unit_id, 3, self.EXT_HOME_LOAD_HIRES, 1)
-                sock.sendall(req2)
-                resp2 = sock.recv(256)
-                if len(resp2) >= 11:  # 9 header + 1*2 bytes
-                    hires = struct.unpack('>H', resp2[9:11])[0]
-                    if hires > 0 or home_load_quantized == 0:
-                        home_load = hires  # Use high-res value
-                        source = 16000
+                hires = self.read_registers(self.EXT_HOME_LOAD_HIRES, 1)[0]
+                if hires > 0 or home_load_quantized == 0:
+                    home_load = hires  # Use high-res value
+                    source = 16000
             except Exception as e:
                 logger.warning(f"Home load: 16000 read failed ({e}); using 15506 "
                                f"[approved workaround #114 B4: 16000 instead of 15506]")
@@ -1092,6 +1206,7 @@ class FranklinWHController:
             logger.debug(f"Extension solar read failed: {e}")
             return None
     
+    @_io
     def read_nameplate(self) -> dict:
         """Read device nameplate information from Model 1 (Common).
         
@@ -1127,6 +1242,7 @@ class FranklinWHController:
             logger.debug(f"Could not read Model 1 nameplate: {e}")
             return {}
     
+    @_io
     def read_control_status(self) -> dict:
         """Read current control settings from Model 704."""
         def _do_read():
@@ -1170,19 +1286,12 @@ class FranklinWHController:
             self._record_read_failure('control status', e)
             return {}
     
+    @_io
     def read_native_mode(self) -> dict:
-        """Read FranklinWH native operating mode via raw Modbus TCP."""
+        """Read FranklinWH native operating mode (15507-15509)."""
         try:
-            client = self.dev.client
-            client.connect()
-            sock = client.socket
-            if not sock:
-                return {}
-            req = struct.pack('>HHHBBHH', 0, 0, 6, self.unit_id, 3, 15507, 3)
-            sock.sendall(req)
-            resp = sock.recv(256)
-            if len(resp) >= 15:
-                vals = struct.unpack('>HHH', resp[9:15])
+            vals = self.read_registers(15507, 3)
+            if vals:
                 return {
                     'mode_raw': vals[0],
                     'mode_name': self.NATIVE_MODES.get(vals[0], f'Unknown({vals[0]})'),
@@ -1193,6 +1302,7 @@ class FranklinWHController:
             logger.debug(f"Native mode read failed: {e}")
         return {}
 
+    @_io
     def set_native_mode(self, mode: int, dry_run: bool = False) -> Tuple[bool, str]:
         """
         Set FranklinWH native operating mode via Modbus Register 15507.
@@ -1270,6 +1380,7 @@ class FranklinWHController:
             logger.error(f"Failed to set native mode: {e}")
             return False, str(e)
 
+    @_io
     def set_self_consumption_reserve(self, pct: int, dry_run: bool = False) -> Tuple[bool, str]:
         """
         Set FranklinWH native Self-Consumption reserve SOC percentage via Modbus Register 15508.
@@ -1337,6 +1448,7 @@ class FranklinWHController:
             logger.error(f"Failed to set Self-Consumption reserve: {e}")
             return False, str(e)
 
+    @_io
     def set_tou_reserve(self, pct: int, dry_run: bool = False) -> Tuple[bool, str]:
         """
         Set FranklinWH native TOU reserve SOC percentage via Modbus Register 15509.
@@ -1600,6 +1712,7 @@ class FranklinWHController:
     RATED_MAX_CHARGE_W = 5000
     RATED_MAX_DISCHARGE_W = 5000
     
+    @_io
     def discover_ratings(self):
         """Read M702 nameplate ratings to replace hardcoded limits, applying user overrides if specified."""
         # 1. Apply user-specified overrides first if available
@@ -1708,6 +1821,7 @@ class FranklinWHController:
                 return {'active': True, 'interval_s': self._command_timer.interval}
             return {'active': False, 'interval_s': 0}
 
+    @_io
     def send_command(
         self,
         command: BatteryCommand,
@@ -1829,6 +1943,7 @@ class FranklinWHController:
         except Exception as e:
             return False, str(e)
     
+    @_io
     def _read_dispatch_state(self) -> Dict[str, Any]:
         """Read back the active setpoint (M704) and battery DC power (M714).
         
@@ -2167,6 +2282,7 @@ class FranklinWHController:
                     
         raise ValueError(f"Invalid duration value/format: {duration}")
 
+    @_io
     def reset_control_state(self, handshake_wait_s: float = 1.0) -> bool:
         """Reset aGate to known clean state (idle)."""
         def _do_reset():
@@ -2211,6 +2327,7 @@ class FranklinWHController:
             logger.error(f"Reset failed: {e}")
             return False
     
+    @_io
     def read_alarms(self, refresh: bool = True) -> Dict[str, Any]:
         """
         Read all alarm and status points from the aGate.
@@ -2365,6 +2482,7 @@ class FranklinWHController:
         
         return len(blocking) == 0, blocking
     
+    @_io
     def clear_alarms(self) -> Tuple[bool, str]:
         """
         Clear alarms by writing to AlarmReset register.

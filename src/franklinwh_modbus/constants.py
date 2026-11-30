@@ -338,8 +338,27 @@ PICS_ENUMS = {
 
 
 # FranklinWH Proprietary / Extension Modbus Register Definitions
+# Published registers only: each has public evidence in
+# docs/FRANKLINWH_MODBUS_EXTENSIONS.md and a firmware_quirks.json entry
+# ('quirk'). access is 'R' for all of them: FranklinWH documents none as
+# writable, and writes to 15507-15509 are ACKed and discarded (#107).
+# status is 'measured' when that quirks entry has mapped: true (#134).
+# Names without a FranklinWH name (15503-15505, 16000, 16001) are ours.
 EXTENSION_REGISTRY = {
-    15506: {"name": "LoadActiveP", "type": "uint16", "sf": 0},
+    15500: {"name": "PVUse", "type": "uint16", "sf": 0, "access": "R",
+            "status": "measured", "quirk": "ext_15500_15501_pv_installed"},
+    15501: {"name": "apBoxPVUse", "type": "uint16", "sf": 0, "access": "R",
+            "status": "measured", "quirk": "ext_15500_15501_pv_installed"},
+    15502: {"name": "PVOutputP", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15502_15505_pv_power"},
+    15503: {"name": "PVProximalP", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15502_15505_pv_power"},
+    15504: {"name": "PVRemote1P", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15502_15505_pv_power"},
+    15505: {"name": "PVRemote2P", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15502_15505_pv_power"},
+    15506: {"name": "LoadActiveP", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15506_home_load"},
     15507: {
         "name": "OnGridMode",
         "type": "uint16",
@@ -348,14 +367,25 @@ EXTENSION_REGISTRY = {
             1: "Emergency Backup",
             2: "Self-Consumption",
             3: "TOU"
-        }
+        },
+        "access": "R",
+        "status": "measured",
+        "quirk": "ext_15507_mode_values",
     },
-    15508: {"name": "SelfReserve", "type": "uint16", "sf": 0},
-    15509: {"name": "TouReserve", "type": "uint16", "sf": 0},
-    15510: {"name": "PVOutputWh", "type": "uint32", "sf": 0},
-    15512: {"name": "proxOutputWh", "type": "uint32", "sf": 0},
-    16000: {"name": "HomeLoadHighRes", "type": "uint16", "sf": 0},
+    15508: {"name": "SelfReserve", "type": "uint16", "sf": 0, "units": "%", "access": "R",
+            "status": "measured", "quirk": "ext_15508_self_reserve"},
+    15509: {"name": "TouReserve", "type": "uint16", "sf": 0, "units": "%", "access": "R",
+            "status": "measured", "quirk": "ext_15509_tou_reserve"},
+    15510: {"name": "PVOutputWh", "type": "uint32", "sf": 0, "units": "Wh", "access": "R",
+            "status": "measured", "quirk": "ext_15510_15513_pv_energy"},
+    15512: {"name": "proxOutputWh", "type": "uint32", "sf": 0, "units": "Wh", "access": "R",
+            "status": "measured", "quirk": "ext_15510_15513_pv_energy"},
+    16000: {"name": "HomeLoadHighRes", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_16000_home_load_hires"},
+    16001: {"name": "ActiveReserve", "type": "uint16", "sf": 0, "units": "%", "access": "R",
+            "status": "measured", "quirk": "ext_16001_reserve"},
 }
+
 
 
 def get_pics_enum_desc(model_id: int, point_name: str, value: int) -> str:
