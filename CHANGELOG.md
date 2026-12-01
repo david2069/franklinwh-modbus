@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-01
+
+> **Upgrade advisory: all users should upgrade.** Fixes an S1 safety defect: in Emergency Backup the discharge check used the Self-Consumption reserve (8 % on the test site) instead of 100 %, and a failed mode read skipped the reserve check altogether (#90).
+
 ### ⚠️ Breaking changes
 - **Discharge refused more often (safety, #90).** In Emergency Backup the reserve is now 100 %, so `validate_target_soc()` refuses any discharge. Before, it used the Self-Consumption reserve (8 % on the test site). If the mode can't be read or isn't recognised, a discharge is refused with E007 instead of skipping the reserve check. `VirtualModeController` falls back to 100 %, not 20 %, when the reserve is unknown.
 
@@ -292,7 +296,8 @@ Behaviour changes that can affect code built on the library:
 - CLI tool with `--status`, `--charge`, `--discharge`, `--stop`
 - Basic alarm monitoring
 
-[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.11.0...v0.12.0
