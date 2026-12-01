@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A failed reconnect no longer leaves the controller half-working (#89).** `reconnect()` dropped the device but kept the models, which still read on their own sockets. SunSpec values looked live while solar total, home load, mode and reserves (15500+) were missing, logged only at debug; on 2026-10-21 that lasted about 3½ hours. A failed reconnect now drops the models too, and the next read reconnects first. Until it succeeds, reads return `{}` and count in `consecutive_failures`.
+- `read_solar_status()`: a failed extension read is listed as `'extension'` in `partial` and logged as a warning (then at most once a minute, with a recovery line), instead of the `extension` key just going missing (#89).
+
 ## [0.15.0] - 2026-12-01
 
 > **Upgrade advisory: all users should upgrade.** Fixes an S1 safety defect: in Emergency Backup the discharge check used the Self-Consumption reserve (8 % on the test site) instead of 100 %, and a failed mode read skipped the reserve check altogether (#90).
