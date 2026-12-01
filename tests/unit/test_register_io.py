@@ -28,12 +28,16 @@ class _Handler(socketserver.BaseRequestHandler):
             if hdr is None:
                 return
             tid, _, length, unit = struct.unpack('>HHHB', hdr)
+            self._hdr = (tid, unit)
             pdu = self._recv(length - 1)
             if pdu is None:
                 return
             func, addr, count = struct.unpack('>BHH', pdu[:5])
             with srv.stats_lock:
                 srv.requests.append((func, addr, count))
+            if func in (6, 16):
+                self._write(srv, func, addr, count, pdu)
+                continue
             regs = [srv.registers.get(a) for a in range(addr, addr + count)]
             if func not in (3, 4):
                 body = struct.pack('>BB', func | 0x80, 1)
@@ -45,6 +49,22 @@ class _Handler(socketserver.BaseRequestHandler):
             self.request.sendall(struct.pack('>HHHB', tid, 0, len(body) + 1, unit) + body)
             if srv.drop_after_each:
                 return
+
+    def _write(self, srv, func, addr, count, pdu):
+        # FC06: count is the value. FC16: count registers follow a byte count.
+        values = [count] if func == 6 else list(struct.unpack(f'>{count}H', pdu[6:6 + 2 * count]))
+        with srv.stats_lock:
+            srv.writes.append((addr, values))
+        refused = any(a in srv.refuse_writes for a in range(addr, addr + len(values)))
+        if refused or any(a not in srv.registers for a in range(addr, addr + len(values))):
+            body = struct.pack('>BB', func | 0x80, 3 if refused else 2)
+        else:
+            for i, v in enumerate(values):
+                if addr + i not in srv.ignore_writes:
+                    srv.registers[addr + i] = v
+            body = pdu[:5]
+        tid, unit = self._hdr
+        self.request.sendall(struct.pack('>HHHB', tid, 0, len(body) + 1, unit) + body)
 
     def _recv(self, n):
         data = b''
@@ -72,6 +92,9 @@ def server():
     srv.requests = []
     srv.stats_lock = threading.Lock()
     srv.drop_after_each = False
+    srv.writes = []
+    srv.refuse_writes = set()   # addresses answered with exception 3
+    srv.ignore_writes = set()   # addresses that accept a write but keep their value
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     yield srv
@@ -85,7 +108,8 @@ def _ctrl(server, persistent=True):
                                     persistent=persistent)
     client = ModbusClientTCP(slave_id=1, ipaddr='127.0.0.1',
                              ipport=server.server_address[1], timeout=2)
-    ctrl.dev = SimpleNamespace(client=client, disconnect=client.disconnect, close=lambda: None)
+    ctrl.dev = SimpleNamespace(client=client, disconnect=client.disconnect, close=lambda: None,
+                               write=client.write)
     ctrl._open_socket()
     return ctrl
 

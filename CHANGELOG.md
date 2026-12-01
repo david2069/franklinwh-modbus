@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Experimental: battery dispatch through registers 17022–17027 (#157).** `send_command(..., backend='17000', target_soc=...)` charges or discharges through an undocumented register block. On V12R02B60D00 it's the only charge path found, since that firmware refuses Model 704 charge (#92). FranklinWH does not document these registers, and they were measured on one site only. It's off unless you pass `backend='17000'`; the default is still Model 704. It takes watts only, always writes a device timeout, reads back every value, and releases on a mismatch or a refused write. Model 704 and 17000 are never on together: each turns the other off first, and `reset_control_state()` releases both. `read_battery_dispatch_status()` reads the block, and `load_register_map()` returns the 17000–17099 map with our names. See "Experimental: Battery Dispatch (17000)".
+
 ## [0.15.0] - 2026-12-01
 
 > **Upgrade advisory: all users should upgrade.** Fixes an S1 safety defect: in Emergency Backup the discharge check used the Self-Consumption reserve (8 % on the test site) instead of 100 %, and a failed mode read skipped the reserve check altogether (#90).

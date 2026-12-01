@@ -82,6 +82,7 @@ nav:
   - Control & Safety:
     - DER Control Reference: DER_CONTROL_REFERENCE.md
     - Safety Controls: SAFETY_CONTROLS.md
+    - "Experimental: Battery Dispatch (17000)": EXPERIMENTAL_BATTERY_DISPATCH_17000.md
     - Orchestration Logic: ORCHESTRATION_AND_CONTROL.md
     - VPP Mode Reference: VPP_MODE_REFERENCE.md
     - VPP Terminology: VPP_TERMINOLOGY_XREF.md

@@ -123,6 +123,19 @@ class FranklinWHController:
     EXT_ACTIVE_RESERVE = 16001   # Undocumented: active mode's reserve (measured V12R02B60D00; #90)
     EB_RESERVE_PCT = 100         # Emergency Backup holds the battery full (16001 = 100 measured; #90)
     
+    # Battery dispatch block 17022-17027 (#157). Not documented by FranklinWH;
+    # measured on V12R02B60D00 only. Experimental: used only with backend='17000'.
+    DISP_ENA = 17022             # 0 disabled, 1 enabled
+    DISP_MOD = 17023             # 1 charge, 2 discharge
+    DISP_W = 17024               # power magnitude, W
+    DISP_TMOUT = 17025           # uint32 seconds (17025-17026); 0xFFFFFFFF at rest
+    DISP_SOC = 17027             # target SoC, 0.1 %; 200 at rest
+    DISP_MODES = {0: 'Not set', 1: 'Charge', 2: 'Discharge', 3: 'Standby'}
+    DISP_BATTERY_STATES = {0: 'Standby', 1: 'Charging', 2: 'Discharging'}
+    DISP_DEFAULT_TIMEOUT_S = 600  # device timeout when duration_s isn't given
+    DISP_MAX_TIMEOUT_S = 86400
+    BACKENDS = ('sunspec', '17000')
+    
     # Native operating modes (15507), each read on V12R02B60D00 with the app
     # in that mode (#75). No other value has been observed.
     NATIVE_MODES = {
@@ -195,6 +208,7 @@ class FranklinWHController:
         # Software command timeout (hardware WSetRvrtTms doesn't work)
         self._command_timer: Optional[threading.Timer] = None
         self._command_timer_lock = threading.Lock()
+        self._disp17000_warned = False
         
         # Extension register write test results
         self._extension_write_results: Dict[str, Any] = {
@@ -1853,9 +1867,11 @@ class FranklinWHController:
         self,
         command: BatteryCommand,
         duration_s: Optional[int] = None,
-        dry_run: bool = False
+        dry_run: bool = False,
+        backend: str = 'sunspec',
+        target_soc: Optional[float] = None,
     ) -> Tuple[bool, str]:
-        """Send battery control command via Model 704.
+        """Send battery control command via Model 704 (or, experimental, registers 17022-17027).
         
         Args:
             command: BatteryCommand with power_watts and direction
@@ -1875,7 +1891,21 @@ class FranklinWHController:
                 across threads or polled concurrently, leave duration_s unset
                 and release from your own watchdog under your own lock.
             dry_run: If True, report what would happen without writing
+            backend: 'sunspec' (default): Model 704. '17000': EXPERIMENTAL
+                battery dispatch through registers 17022-17027, which
+                FranklinWH does not document; measured on V12R02B60D00
+                only, where M704 refuses charge (#92, #157). See
+                _send_command_17000().
+            target_soc: backend='17000' only: SoC (%) at which the battery
+                stops. Default: ABSOLUTE_MAX_SOC for charge; the effective
+                reserve plus SAFETY_MARGIN_PCT for discharge.
         """
+        if backend not in self.BACKENDS:
+            return False, f"Unknown backend {backend!r}; expected one of {self.BACKENDS}"
+        if backend == '17000':
+            return self._send_command_17000(command, duration_s, dry_run, target_soc)
+        if target_soc is not None:
+            return False, "target_soc is only used with backend='17000'"
         percent = command.mode == ControlMode.W_MAX_PCT
 
         def _do_send():
@@ -1904,6 +1934,9 @@ class FranklinWHController:
             
             # Cancel any existing timer before sending new command
             self.cancel_command_timer()
+            
+            # One backend at a time: release 17000 dispatch if it is on (#157)
+            self._release_17000_if_active()
             
             # 1. SETPOINT - WSetMod and WSet are contiguous (319-321), so the
             # watts route is one FC16; a refusal rejects both. WSetPct (324) is
@@ -1947,20 +1980,7 @@ class FranklinWHController:
             
             # 5. START SOFTWARE TIMEOUT if requested
             if duration_s and duration_s > 0:
-                def _on_timeout():
-                    logger.warning(f"Software timeout ({duration_s}s) expired — resetting control "
-                                   f"[approved workaround #114 B3: software timeout]")
-                    try:
-                        self.reset_control_state()
-                    except Exception as e:
-                        logger.error(f"Failed to reset on timeout: {e}")
-                
-                with self._command_timer_lock:
-                    self._command_timer = threading.Timer(duration_s, _on_timeout)
-                    self._command_timer.daemon = True  # Don't block exit
-                    self._command_timer.start()
-                logger.info(f"Software timeout set: {duration_s}s "
-                            f"[approved workaround #114 B3: software timeout]")
+                self._start_command_timer(duration_s)
                 return True, f"Command Sent: {requested} ({point}={raw}) [timeout: {duration_s}s]"
             
             return True, f"Command Sent: {requested} ({point}={raw})"
@@ -1969,6 +1989,193 @@ class FranklinWHController:
             return self._with_retry(_do_send, max_retries=2)
         except Exception as e:
             return False, str(e)
+    
+    def _start_command_timer(self, duration_s: float) -> None:
+        """Call reset_control_state() after duration_s, on a timer thread (see send_command)."""
+        def _on_timeout():
+            logger.warning(f"Software timeout ({duration_s}s) expired — resetting control "
+                           f"[approved workaround #114 B3: software timeout]")
+            try:
+                self.reset_control_state()
+            except Exception as e:
+                logger.error(f"Failed to reset on timeout: {e}")
+        
+        with self._command_timer_lock:
+            self._command_timer = threading.Timer(duration_s, _on_timeout)
+            self._command_timer.daemon = True  # Don't block exit
+            self._command_timer.start()
+        logger.info(f"Software timeout set: {duration_s}s "
+                    f"[approved workaround #114 B3: software timeout]")
+    
+    def _write_regs(self, addr: int, values: List[int]) -> None:
+        """Write raw registers through the device (FC06 for one, FC16 for more); traced (#124)."""
+        self.dev.write(addr, struct.pack(f'>{len(values)}H', *values))
+    
+    def _write_17000_release(self) -> None:
+        """Disable 17000 dispatch first, then put 17023-17027 back to their at-rest values.
+        
+        Tries every write even if one fails, then raises the first error.
+        """
+        errors = []
+        for addr, values in ((self.DISP_ENA, [0]), (self.DISP_MOD, [0]), (self.DISP_W, [0]),
+                             (self.DISP_TMOUT, [0xFFFF, 0xFFFF]), (self.DISP_SOC, [200])):
+            try:
+                self._write_regs(addr, values)
+            except Exception as e:
+                errors.append(e)
+        if errors:
+            raise errors[0]
+    
+    def _release_17000_if_active(self) -> bool:
+        """Release 17000 dispatch if it is enabled (#157). True if it is not left enabled.
+        
+        A Modbus exception on the read means the block isn't there (other
+        firmware): nothing to release. Other read errors are raised.
+        """
+        try:
+            ena = self.read_registers(self.DISP_ENA, 1)[0]
+        except ModbusExceptionError:
+            return True
+        if ena == 0:
+            return True
+        logger.info("Releasing 17000 dispatch (17022 = 0) [#157 experimental]")
+        self._write_17000_release()
+        return self.read_registers(self.DISP_ENA, 1)[0] == 0
+    
+    def _send_command_17000(self, command: BatteryCommand, duration_s: Optional[int],
+                            dry_run: bool, target_soc: Optional[float]) -> Tuple[bool, str]:
+        """EXPERIMENTAL battery dispatch through registers 17022-17027 (#157).
+        
+        FranklinWH does not document these registers. Measured on one site,
+        V12R02B60D00, where M704 refuses charge (#92): 1000 W charge and
+        5000 W discharge, stopping at the target SoC.
+        
+        - Watts only; a percent command is refused, not converted.
+        - 0 W releases the dispatch (17022 = 0).
+        - M704 is released first (WSetEna = 0): one backend at a time.
+        - Write order: timeout, target SoC, power, mode, then enable. Every
+          value is read back; on a mismatch or a refused write the block is
+          released.
+        - A device timeout is always set: duration_s, or
+          DISP_DEFAULT_TIMEOUT_S, capped at DISP_MAX_TIMEOUT_S. Expiry is not
+          yet tested on the device, so duration_s also starts the software
+          timeout, as on the M704 path.
+        """
+        if command.mode == ControlMode.W_MAX_PCT:
+            return False, "backend='17000' takes watts (mode WATTS); a percent command is not converted"
+        if not self._disp17000_warned:
+            logger.warning("Battery dispatch through registers 17022-17027 is EXPERIMENTAL: "
+                           "FranklinWH does not document them; measured on V12R02B60D00 only (#157)")
+            self._disp17000_warned = True
+        
+        watts = self._validate_power(command.power_watts)
+        if watts == 0:
+            if dry_run:
+                return True, "Dry Run: release 17000 dispatch (17022 = 0)"
+            try:
+                ok = self._with_retry(self._release_17000_if_active, max_retries=2)
+            except Exception as e:
+                return False, str(e)
+            return (True, "17000 dispatch released") if ok else (False, "17000 dispatch release not applied")
+        
+        op, mode = ('charge', 1) if watts > 0 else ('discharge', 2)
+        if target_soc is None:
+            if op == 'charge':
+                target_soc = self.ABSOLUTE_MAX_SOC
+            else:
+                reserve, _ = self.get_effective_reserve_level()
+                if reserve is None:
+                    return False, ("E007: Reserve level unknown (aGate mode not read or not recognised). "
+                                   "Discharge refused.")
+                target_soc = min(reserve + self.SAFETY_MARGIN_PCT, self.ABSOLUTE_MAX_SOC)
+        ok, msg, _ = self.validate_target_soc(target_soc, op)
+        if not ok:
+            return False, msg
+        
+        timeout_s = int(duration_s) if duration_s and duration_s > 0 else self.DISP_DEFAULT_TIMEOUT_S
+        if timeout_s > self.DISP_MAX_TIMEOUT_S:
+            logger.warning(f"17000 device timeout {timeout_s}s capped at {self.DISP_MAX_TIMEOUT_S}s")
+            timeout_s = self.DISP_MAX_TIMEOUT_S
+        w_raw = int(round(abs(watts)))
+        soc_raw = int(round(target_soc * 10))
+        tm = [timeout_s >> 16, timeout_s & 0xFFFF]
+        expected = [1, mode, w_raw] + tm + [soc_raw]
+        summary = f"{op} {w_raw}W to {target_soc:g}% SoC, device timeout {timeout_s}s"
+        
+        if dry_run:
+            return True, (f"Dry Run: 17000 dispatch {summary} (17025-26={timeout_s}, 17027={soc_raw}, "
+                          f"17024={w_raw}, 17023={mode}, 17022=1)")
+        
+        def _do_send():
+            self.cancel_command_timer()
+            # One backend at a time: release M704 first (#157)
+            m704 = self.get_model(704)
+            if m704:
+                m704.read()
+                if m704.WSetEna.value == 1:
+                    logger.info("Releasing M704 (WSetEna = 0) before 17000 dispatch [#157]")
+                    m704.WSetEna.value = 0
+                    m704.WSetEna.write()
+            try:
+                self._write_regs(self.DISP_TMOUT, tm)
+                self._write_regs(self.DISP_SOC, [soc_raw])
+                self._write_regs(self.DISP_W, [w_raw])
+                self._write_regs(self.DISP_MOD, [mode])
+                self._write_regs(self.DISP_ENA, [1])
+            except Exception:
+                self._safe_release_17000()
+                raise
+            time.sleep(0.5)
+            got = self.read_registers(self.DISP_ENA, 6)
+            if got != expected:
+                self._safe_release_17000()
+                return False, (f"Command not applied: read back 17022-17027 = {got} "
+                               f"(expected {expected}); 17000 dispatch released")
+            logger.info(f"17000 dispatch: {summary} [#157 experimental]")
+            if duration_s and duration_s > 0:
+                self._start_command_timer(duration_s)
+            return True, f"Command Sent (17000, experimental): {summary}"
+        
+        try:
+            return self._with_retry(_do_send, max_retries=2)
+        except Exception as e:
+            return False, str(e)
+    
+    def _safe_release_17000(self) -> None:
+        """Best-effort release after a failed 17000 command; logs, never raises."""
+        try:
+            self._write_17000_release()
+        except Exception as e:
+            logger.error(f"Could not release 17000 dispatch: {e}")
+    
+    @_io
+    def read_battery_dispatch_status(self) -> Dict[str, Any]:
+        """EXPERIMENTAL: read the 17000 dispatch block and battery state (#157).
+        
+        Registers 17010-17014 and 17022-17027, which FranklinWH does not
+        document (measured on V12R02B60D00). battery_power_w uses the device
+        sign, as read_battery_status() does: positive = discharging.
+        Returns {} on failure.
+        """
+        try:
+            r = self.read_register_ranges([(17010, 5), (self.DISP_ENA, 6)])
+        except Exception as e:
+            self._record_read_failure('17000 dispatch status', e)
+            return {}
+        self._record_io_success()
+        tm = (r[17025] << 16) | r[17026]
+        return {
+            'enabled': r[17022] == 1,
+            'mode': r[17023],
+            'mode_name': self.DISP_MODES.get(r[17023], f'Unknown({r[17023]})'),
+            'power_w': r[17024],
+            'timeout_s': None if tm == 0xFFFFFFFF else tm,
+            'target_soc_pct': r[17027] / 10,
+            'battery_power_w': r[17010] - 0x10000 if r[17010] >= 0x8000 else r[17010],
+            'battery_soc_pct': r[17013] / 10,
+            'battery_state': r[17014],
+            'battery_state_name': self.DISP_BATTERY_STATES.get(r[17014], f'Unknown({r[17014]})'),
+        }
     
     @_io
     def _read_dispatch_state(self) -> Dict[str, Any]:
@@ -2319,6 +2526,9 @@ class FranklinWHController:
             if not m704:
                 raise ConnectionError("Model 704 not available for reset")
             
+            # Release both backends (#157)
+            released_17000 = self._release_17000_if_active()
+            
             m704.read()
             logger.info(f"Before reset: WSetEna={m704.WSetEna.value}, WSetPct={m704.WSetPct.value}, WSet={m704.WSet.value}")
             
@@ -2339,7 +2549,7 @@ class FranklinWHController:
             time.sleep(0.5)
             
             m704.read()
-            success = (m704.WSetEna.value == 0 and m704.WSetPct.value == 0)
+            success = (m704.WSetEna.value == 0 and m704.WSetPct.value == 0 and released_17000)
             
             if success:
                 logger.info(f"✓ Reset successful: WSetEna={m704.WSetEna.value}, WSetPct={m704.WSetPct.value}")
