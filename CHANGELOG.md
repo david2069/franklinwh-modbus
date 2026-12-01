@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠️ Breaking changes
+- **Discharge refused more often (safety, #90).** In Emergency Backup the reserve is now 100 %, so `validate_target_soc()` refuses any discharge. Before, it used the Self-Consumption reserve (8 % on the test site). If the mode can't be read or isn't recognised, a discharge is refused with E007 instead of skipping the reserve check. `VirtualModeController` falls back to 100 %, not 20 %, when the reserve is unknown.
+
+### Added
+- `read_native_mode()` returns `active_reserve_pct` from undocumented register 16001 (None if it can't be read). Measured on V12R02B60D00 only, so `get_effective_reserve_level()` uses it to raise the reserve, never to lower it (#90).
+
 ## [0.14.0] - 2026-12-01
 
 **Raw register reads on the library's own connection (#134).** One shared socket by default, with typed errors and a codec.

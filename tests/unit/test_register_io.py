@@ -203,7 +203,7 @@ def test_extension_reads_use_shared_connection(server):
     assert ext['pv_total'] == 3000 and ext['home_load_ext'] == 1234
     assert ctrl.read_native_mode()['tou_reserve_pct'] == 15
     assert server.connections == 1
-    assert server.requests == [(3, 15500, 14), (3, 16000, 1), (3, 15507, 3)]
+    assert server.requests == [(3, 15500, 14), (3, 16000, 1), (3, 15507, 3), (3, 16001, 1)]
 
 
 def test_registry_is_published_and_read_only():
