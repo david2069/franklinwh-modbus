@@ -42,6 +42,7 @@ MNALRMINFO_PLACEHOLDER = "Manufacturer custom error info"
 
 # Largest read in one request (Modbus limit for FC03/FC04)
 MAX_READ_COUNT = 125
+SUNS_MARKER = [0x5375, 0x6E53]  # "SunS" at the start of a SunSpec map
 _TABLES = {'holding': 3, 'input': 4}
 
 
@@ -570,13 +571,20 @@ class FranklinWHController:
 
     @_io
     def is_connected(self) -> bool:
-        """Check if connection is alive."""
+        """Check if connection is alive by reading the SunSpec marker.
+
+        Reads the 2-register "SunS" marker where the scan found it (pysunspec2
+        records it in dev.base_addr: PDU 0 on the aGate). It used to read
+        PDU 40071, which V10R01B04D00 rejects with exception 2, so it always
+        returned False there (#71).
+        """
         if self.dev is None:
             return False
+        addr = getattr(self.dev, 'base_addr', None)
+        if addr is None:
+            addr = self.base_address
         try:
-            # Try a simple read to check connection
-            self.dev.read(40071, 1)
-            return True
+            return self.read_registers(addr, 2) == SUNS_MARKER
         except Exception:
             return False
     
@@ -611,7 +619,10 @@ class FranklinWHController:
             
         except Exception as e:
             logger.error(f"Reconnection failed: {e}")
+            # Drop the models too: the old ones still read on their own
+            # sockets, which left extension values missing for hours (#89)
             self.dev = None
+            self.models = {}
             return False
     
     READ_FAILURE_WARN_INTERVAL_S = 60.0
@@ -639,19 +650,21 @@ class FranklinWHController:
         Does not count towards consecutive_failures: the link is up.
         """
         now = time.time()
-        self.last_error = f"Model {model}: {error}"
+        name = f"Model {model}" if model.isdigit() else model
+        self.last_error = f"{name}: {error}"
         self.last_error_ts = now
         last = self._partial_failures.get(model)
         if last is None or now - last >= self.READ_FAILURE_WARN_INTERVAL_S:
-            logger.warning(f"Could not read Model {model}: {error} (result is partial)")
+            logger.warning(f"Could not read {name}: {error} (result is partial)")
             self._partial_failures[model] = now
         else:
-            logger.debug(f"Could not read Model {model}: {error}")
+            logger.debug(f"Could not read {name}: {error}")
     
     def _record_partial_success(self, model: str):
         """Log once when a model that was failing reads again."""
         if self._partial_failures.pop(model, None) is not None:
-            logger.warning(f"Model {model} read recovered")
+            name = f"Model {model}" if model.isdigit() else model
+            logger.warning(f"{name} read recovered")
     
     def _record_io_success(self):
         """Record a successful Modbus operation, logging recovery after failures."""
@@ -771,6 +784,9 @@ class FranklinWHController:
         for attempt in range(max_retries):
             self._failed_write = None
             try:
+                if self.dev is None:
+                    # After a failed reconnect: reconnect rather than half-read (#89)
+                    raise ConnectionError("not connected")
                 result = operation()
                 self._record_io_success()
                 return result
@@ -1134,8 +1150,9 @@ class FranklinWHController:
                 solar_status['battery_dc_power_w'] = battery_dc_power
             
             # FranklinWH extensions (15500+) - may have total solar including remote
+            ext_error = None
             try:
-                ext_solar = self._read_extension_solar()
+                ext_solar = self._read_extension_solar(raise_errors=True)
                 if ext_solar:
                     solar_status['extension'] = ext_solar
                     # If extension has total solar, use it
@@ -1145,13 +1162,19 @@ class FranklinWHController:
                         if solar_status.get('ac_power_w', 0) == 0:
                             solar_status['ac_power_w'] = ext_solar['total_solar']
             except Exception as e:
-                logger.debug(f"Could not read extension solar: {e}")
+                ext_error = e
             
             if attempted and len(errors) == attempted and not ext_solar:
                 # Nothing answered: a failed read, not a partial one (#150)
                 raise errors[-1]
             for model, e in zip(partial, errors):
                 self._record_partial_failure(model, e)
+            if ext_error is not None:
+                # Listed and warned, not dropped silently (#89)
+                self._record_partial_failure('extension', ext_error)
+                partial.append('extension')
+            else:
+                self._record_partial_success('extension')
             if partial:
                 solar_status['partial'] = partial
             return solar_status
@@ -1162,7 +1185,7 @@ class FranklinWHController:
             self._record_read_failure('solar status', e)
             return {}
     
-    def _read_extension_solar(self) -> Optional[dict]:
+    def _read_extension_solar(self, raise_errors: bool = False) -> Optional[dict]:
         """Read FranklinWH extension registers for solar (15500-15513).
         
         Reads through read_registers() on the shared connection (#134).
@@ -1219,6 +1242,8 @@ class FranklinWHController:
                 'tou_reserve': tou_reserve,
             }
         except Exception as e:
+            if raise_errors:
+                raise
             logger.debug(f"Extension solar read failed: {e}")
             return None
     
