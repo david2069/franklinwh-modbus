@@ -36,6 +36,7 @@ from .write_trace import WriteRecord
 from .errors import ModbusExceptionError, ModbusIOError
 from .constants import EXTENSION_REGISTRY
 from . import codec
+from .register_maps import load_register_map
 
 from .modes import VirtualModeController, run_with_signal_handling
 
@@ -68,6 +69,8 @@ __all__ = [
     'ModbusExceptionError',
     'ModbusIOError',
     'EXTENSION_REGISTRY',
+    # Experimental 17000 register map (#157)
+    'load_register_map',
     'codec',
     # Modes
     'VirtualModeController',

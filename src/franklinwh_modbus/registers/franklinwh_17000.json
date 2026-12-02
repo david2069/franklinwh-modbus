@@ -1,0 +1,1004 @@
+{
+  "id": "franklinwh_17000",
+  "label": "FranklinWH aGate 17000-17099 registers",
+  "desc": "Registers 17000-17099 on the FranklinWH aGate. FranklinWH does not document them. Everything here was measured on one site (one aPower, firmware V12R02B60D00) and is experimental. FC3 holding registers, unit 1, PDU addresses (base 0). Names are ours, in SunSpec style (#157).",
+  "status_values": {
+    "TESTED": "Written on one site and the effect observed.",
+    "CONFIRMED": "Matches a SunSpec point in all 3 correlation states.",
+    "CONSISTENT": "Consistent with a fixed rating or the observed default; not proven.",
+    "GUESS": "Pattern only.",
+    "UNKNOWN": "Changes but matches nothing.",
+    "ZERO": "Always 0."
+  },
+  "evidence_values": {
+    "O": "Read of 17000-17065, 2026-11-17.",
+    "C": "Read-only correlation runs, 2026-11-17/18: 54 samples in 3 states, compared with the SunSpec models.",
+    "W": "Write tests, 2026-11-25.",
+    "Z": "Scans since October showing 0."
+  },
+  "control": {
+    "start": [
+      "DispTmOut (FC16)",
+      "DispSoC",
+      "DispW",
+      "DispMod",
+      "DispEna = 1"
+    ],
+    "release": [
+      "DispEna = 0",
+      "DispMod = 0",
+      "DispW = 0",
+      "DispTmOut = 0xFFFFFFFF",
+      "DispSoC = 200"
+    ],
+    "notes": [
+      "While active, extension 15016 reads 6.",
+      "V12R02B60D00 refuses M704 charge (exception 3); this block is the only working charge path found.",
+      "An active M704 WSet took priority over a 17000 standby (October).",
+      "Not tested: charge above 1000 W, grid charge without PV, timeout expiry, two clients writing, more than one aPower."
+    ]
+  },
+  "points": [
+    {
+      "addr": 17000,
+      "size": 1,
+      "name": "WMaxRtg",
+      "label": "Max power rating",
+      "desc": "System power rating; equals M702 WMaxRtg (5000 W on the test site).",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17001,
+      "size": 1,
+      "name": "StorCnt",
+      "label": "Storage unit count?",
+      "desc": "Always 1; equals 17028. Possibly the number of aPowers.",
+      "type": "uint16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17002,
+      "size": 1,
+      "name": "SysStorW",
+      "label": "System battery power",
+      "desc": "Copy of 17010 in every sample; possibly the system total with 17010 per aPower.",
+      "type": "int16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17003,
+      "size": 1,
+      "name": "PVW",
+      "label": "PV power",
+      "desc": "PV power; equals M502 OutPw and extension 15502, in 100 W steps.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17004,
+      "size": 1,
+      "name": "Unk17004",
+      "label": "Unknown (negative)",
+      "desc": "Always negative: -1154..-946 discharging hard, -310..-21 otherwise. Same as extension 15014-15015 (int32) in 45/54 samples.",
+      "type": "int16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "UNKNOWN",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17005,
+      "size": 1,
+      "name": "SysStorACV",
+      "label": "System aPower AC voltage",
+      "desc": "Copy of 17011.",
+      "type": "uint16",
+      "units": "V",
+      "sf": -1,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17006,
+      "size": 2,
+      "name": "Pad17006",
+      "label": "Unused",
+      "desc": "Always 0 in every read.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17008,
+      "size": 1,
+      "name": "StorHz",
+      "label": "aPower frequency",
+      "desc": "Frequency at the aPower.",
+      "type": "uint16",
+      "units": "Hz",
+      "sf": -2,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17009,
+      "size": 1,
+      "name": "StorInvSt",
+      "label": "aPower operating state",
+      "desc": "3 running, 7 standby or idle under control, 2 seen in dropouts. Values look like M701 InvSt.",
+      "type": "enum16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C",
+        "W"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ],
+      "symbols": {
+        "2": "DROPOUT?",
+        "3": "RUNNING",
+        "7": "STANDBY"
+      }
+    },
+    {
+      "addr": 17010,
+      "size": 1,
+      "name": "StorW",
+      "label": "Battery power",
+      "desc": "Battery power, positive = discharging, negative = charging; equals M714 DCW to about 1 W.",
+      "type": "int16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17011,
+      "size": 1,
+      "name": "StorACV",
+      "label": "aPower AC voltage",
+      "desc": "aPower AC voltage, about 240 V.",
+      "type": "uint16",
+      "units": "V",
+      "sf": -1,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17012,
+      "size": 1,
+      "name": "StorDCV",
+      "label": "Battery DC voltage",
+      "desc": "Battery DC voltage, 52-53 V.",
+      "type": "uint16",
+      "units": "V",
+      "sf": -1,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17013,
+      "size": 1,
+      "name": "StorSoC",
+      "label": "State of charge",
+      "desc": "State of charge in 0.1 % steps; finer than M713 SoC.",
+      "type": "uint16",
+      "units": "%",
+      "sf": -1,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17014,
+      "size": 1,
+      "name": "StorSt",
+      "label": "Battery state",
+      "desc": "0 standby, 1 charging, 2 discharging (the values seen). Other values not seen.",
+      "type": "enum16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ],
+      "symbols": {
+        "0": "STANDBY",
+        "1": "CHARGING",
+        "2": "DISCHARGING"
+      }
+    },
+    {
+      "addr": 17015,
+      "size": 1,
+      "name": "Unk17015",
+      "label": "Unknown (flag?)",
+      "desc": "0. With 17016-17018 looks like enable / 100.0 % limit / no timeout.",
+      "type": "uint16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17016,
+      "size": 1,
+      "name": "Unk17016",
+      "label": "Unknown (limit?)",
+      "desc": "1000; possibly 100.0 %.",
+      "type": "uint16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17017,
+      "size": 2,
+      "name": "Unk17017",
+      "label": "Unknown (timeout?)",
+      "desc": "0xFFFFFFFF; possibly no timeout.",
+      "type": "uint32",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17019,
+      "size": 3,
+      "name": "Pad17019",
+      "label": "Unused",
+      "desc": "Always 0 in every read.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17022,
+      "size": 1,
+      "name": "DispEna",
+      "label": "Dispatch enable",
+      "desc": "0 disabled (the value seen at rest), 1 enabled. Written last when starting, first when releasing.",
+      "type": "enum16",
+      "units": null,
+      "sf": null,
+      "access": "RW",
+      "status": "TESTED",
+      "evidence": [
+        "W"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ],
+      "symbols": {
+        "0": "DISABLED",
+        "1": "ENABLED"
+      }
+    },
+    {
+      "addr": 17023,
+      "size": 1,
+      "name": "DispMod",
+      "label": "Dispatch mode",
+      "desc": "0 not set (the value seen at rest), 1 charge, 2 discharge, 3 standby. 1 and 2 tested; 3 written once (October).",
+      "type": "enum16",
+      "units": null,
+      "sf": null,
+      "access": "RW",
+      "status": "TESTED",
+      "evidence": [
+        "W"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ],
+      "symbols": {
+        "0": "NOT_SET",
+        "1": "CHARGE",
+        "2": "DISCHARGE",
+        "3": "STANDBY"
+      }
+    },
+    {
+      "addr": 17024,
+      "size": 1,
+      "name": "DispW",
+      "label": "Dispatch power",
+      "desc": "Power magnitude; direction comes from DispMod. 0 at rest. Tested 1000 W charge, 5000 W discharge.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "RW",
+      "status": "TESTED",
+      "evidence": [
+        "W"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17025,
+      "size": 2,
+      "name": "DispTmOut",
+      "label": "Dispatch timeout",
+      "desc": "Seconds. 0xFFFFFFFF at rest, assumed to mean no timeout. Written and read back; expiry not tested.",
+      "type": "uint32",
+      "units": "s",
+      "sf": null,
+      "access": "RW",
+      "status": "GUESS",
+      "evidence": [
+        "W"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17027,
+      "size": 1,
+      "name": "DispSoC",
+      "label": "Dispatch target SoC",
+      "desc": "Target SoC in 0.1 % (200 = 20.0 % at rest). The battery stopped at the target in both directions (2 runs).",
+      "type": "uint16",
+      "units": "%",
+      "sf": -1,
+      "access": "RW",
+      "status": "TESTED",
+      "evidence": [
+        "W"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17028,
+      "size": 1,
+      "name": "Unk17028",
+      "label": "Unknown (block flag?)",
+      "desc": "1, equals 17001. With 17029-17032 looks like another control block.",
+      "type": "uint16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17029,
+      "size": 2,
+      "name": "Unk17029",
+      "label": "Unknown (timeout?)",
+      "desc": "0xFFFFFFFF; possibly no timeout.",
+      "type": "uint32",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17031,
+      "size": 1,
+      "name": "Unk17031",
+      "label": "Unknown (limit?)",
+      "desc": "5000; possibly a power limit.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17032,
+      "size": 1,
+      "name": "Unk17032",
+      "label": "Unknown (limit?)",
+      "desc": "5000; possibly a power limit.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17033,
+      "size": 1,
+      "name": "Unk17033",
+      "label": "Unknown",
+      "desc": "2200, fixed.",
+      "type": "int16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "UNKNOWN",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17034,
+      "size": 1,
+      "name": "Unk17034",
+      "label": "Unknown",
+      "desc": "-3000, fixed.",
+      "type": "int16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "UNKNOWN",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17035,
+      "size": 1,
+      "name": "Unk17035",
+      "label": "Unknown",
+      "desc": "90, fixed; possibly a percentage.",
+      "type": "uint16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "UNKNOWN",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17036,
+      "size": 1,
+      "name": "Unk17036",
+      "label": "Unknown",
+      "desc": "80, fixed; possibly a percentage.",
+      "type": "uint16",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "UNKNOWN",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17037,
+      "size": 7,
+      "name": "Pad17037",
+      "label": "Unused",
+      "desc": "Always 0 in every read.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17044,
+      "size": 1,
+      "name": "WHRtg",
+      "label": "Energy rating",
+      "desc": "Equals M713 WHRtg (13600 Wh).",
+      "type": "uint16",
+      "units": "Wh",
+      "sf": null,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17045,
+      "size": 1,
+      "name": "WChaRtg?",
+      "label": "Power rating",
+      "desc": "5000 W rating.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17046,
+      "size": 1,
+      "name": "WDisChaRtg?",
+      "label": "Power rating",
+      "desc": "5000 W rating.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17047,
+      "size": 2,
+      "name": "Pad17047",
+      "label": "Unused",
+      "desc": "Always 0 in every read.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17049,
+      "size": 1,
+      "name": "WRtg17049",
+      "label": "Power rating",
+      "desc": "5000 W rating.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17050,
+      "size": 1,
+      "name": "WRtg17050",
+      "label": "Power rating",
+      "desc": "5000 W rating.",
+      "type": "uint16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONSISTENT",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17051,
+      "size": 2,
+      "name": "Pad17051",
+      "label": "Unused",
+      "desc": "Always 0 in every read.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17053,
+      "size": 1,
+      "name": "InvW",
+      "label": "Inverter AC power",
+      "desc": "Equals M701 W and extension 15022.",
+      "type": "int16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17054,
+      "size": 1,
+      "name": "InvVar",
+      "label": "Reactive power",
+      "desc": "Equals M701 Var.",
+      "type": "int16",
+      "units": "var",
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17055,
+      "size": 1,
+      "name": "InvV",
+      "label": "Inverter AC voltage",
+      "desc": "Equals M701 VL1.",
+      "type": "uint16",
+      "units": "V",
+      "sf": -1,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17056,
+      "size": 2,
+      "name": "Pad17056",
+      "label": "Unused",
+      "desc": "Always 0; possibly phase 2/3 voltage.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17058,
+      "size": 1,
+      "name": "Hz",
+      "label": "Grid frequency",
+      "desc": "Equals M701 Hz.",
+      "type": "uint16",
+      "units": "Hz",
+      "sf": -2,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17059,
+      "size": 1,
+      "name": "WL1",
+      "label": "Phase 1 power",
+      "desc": "Equals M701 WL1.",
+      "type": "int16",
+      "units": "W",
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17060,
+      "size": 2,
+      "name": "Pad17060",
+      "label": "Unused",
+      "desc": "Always 0; possibly phase 2/3 power.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17062,
+      "size": 1,
+      "name": "VarL1",
+      "label": "Phase 1 reactive power",
+      "desc": "Copy of 17054.",
+      "type": "int16",
+      "units": "var",
+      "sf": null,
+      "access": "R",
+      "status": "CONFIRMED",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17063,
+      "size": 2,
+      "name": "Pad17063",
+      "label": "Unused",
+      "desc": "Always 0; possibly phase 2/3.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17065,
+      "size": 1,
+      "name": "HzNom?",
+      "label": "Nominal frequency?",
+      "desc": "50.",
+      "type": "uint16",
+      "units": "Hz",
+      "sf": null,
+      "access": "R",
+      "status": "GUESS",
+      "evidence": [
+        "O",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    },
+    {
+      "addr": 17066,
+      "size": 34,
+      "name": "Pad17066",
+      "label": "Unused",
+      "desc": "Always 0; reads succeed with no exception.",
+      "type": "pad",
+      "units": null,
+      "sf": null,
+      "access": "R",
+      "status": "ZERO",
+      "evidence": [
+        "Z",
+        "C"
+      ],
+      "firmware": [
+        "V12R02B60D00"
+      ]
+    }
+  ]
+}
