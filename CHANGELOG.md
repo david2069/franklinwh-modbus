@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Stopping a virtual mode releases control again (#71).** `is_connected()` probed PDU 40071, which V10R01B04D00 rejects (exception 2), so it always returned False there. `run_continuous()` cleanup then skipped `reset_control_state()`, which could leave remote control on (`WSetEna = 1`) after a mode stopped. `is_connected()` now reads the "SunS" marker where the scan found it (PDU 0 on the aGate). Cleanup always attempts the release and judges it by `reset_control_state()`'s own result.
 - **A failed reconnect no longer leaves the controller half-working (#89).** `reconnect()` dropped the device but kept the models, which still read on their own sockets. SunSpec values looked live while solar total, home load, mode and reserves (15500+) were missing, logged only at debug; on 2026-10-21 that lasted about 3½ hours. A failed reconnect now drops the models too, and the next read reconnects first. Until it succeeds, reads return `{}` and count in `consecutive_failures`.
 - `read_solar_status()`: a failed extension read is listed as `'extension'` in `partial` and logged as a warning (then at most once a minute, with a recovery line), instead of the `extension` key just going missing (#89).
 
