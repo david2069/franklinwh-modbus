@@ -42,6 +42,7 @@ MNALRMINFO_PLACEHOLDER = "Manufacturer custom error info"
 
 # Largest read in one request (Modbus limit for FC03/FC04)
 MAX_READ_COUNT = 125
+SUNS_MARKER = [0x5375, 0x6E53]  # "SunS" at the start of a SunSpec map
 _TABLES = {'holding': 3, 'input': 4}
 
 
@@ -556,13 +557,20 @@ class FranklinWHController:
 
     @_io
     def is_connected(self) -> bool:
-        """Check if connection is alive."""
+        """Check if connection is alive by reading the SunSpec marker.
+
+        Reads the 2-register "SunS" marker where the scan found it (pysunspec2
+        records it in dev.base_addr: PDU 0 on the aGate). It used to read
+        PDU 40071, which V10R01B04D00 rejects with exception 2, so it always
+        returned False there (#71).
+        """
         if self.dev is None:
             return False
+        addr = getattr(self.dev, 'base_addr', None)
+        if addr is None:
+            addr = self.base_address
         try:
-            # Try a simple read to check connection
-            self.dev.read(40071, 1)
-            return True
+            return self.read_registers(addr, 2) == SUNS_MARKER
         except Exception:
             return False
     

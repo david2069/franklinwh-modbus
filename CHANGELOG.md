@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Stopping a virtual mode releases control again (#71).** `is_connected()` probed PDU 40071, which V10R01B04D00 rejects (exception 2), so it always returned False there. `run_continuous()` cleanup then skipped `reset_control_state()`, which could leave remote control on (`WSetEna = 1`) after a mode stopped. `is_connected()` now reads the "SunS" marker where the scan found it (PDU 0 on the aGate). Cleanup always attempts the release and judges it by `reset_control_state()`'s own result.
+
 ## [0.15.0] - 2026-12-01
 
 > **Upgrade advisory: all users should upgrade.** Fixes an S1 safety defect: in Emergency Backup the discharge check used the Self-Consumption reserve (8 % on the test site) instead of 100 %, and a failed mode read skipped the reserve check altogether (#90).
