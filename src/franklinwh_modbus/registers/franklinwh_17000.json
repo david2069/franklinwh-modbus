@@ -979,20 +979,22 @@
     {
       "addr": 17065,
       "size": 1,
-      "name": "HzNom?",
-      "label": "Nominal frequency?",
-      "desc": "50.",
+      "name": "ActResvPct",
+      "label": "Active reserve",
+      "desc": "Reserve of the active mode in 0.1 %: 50 (5.0 %) in Self-Consumption, 130 (13.0 %) in Smart Energy Dispatch, matching 16001 (one pair of scans, V12R02B65D00, #164). The earlier guess (nominal frequency, 50) was wrong.",
       "type": "uint16",
-      "units": "Hz",
-      "sf": null,
+      "units": "%",
+      "sf": -1,
       "access": "R",
-      "status": "GUESS",
+      "status": "CONSISTENT",
       "evidence": [
-        "O",
-        "C"
+        "C",
+        "L",
+        "O"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ]
     },
     {
