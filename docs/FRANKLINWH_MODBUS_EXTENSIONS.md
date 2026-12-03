@@ -34,7 +34,7 @@ Besides the SunSpec models, the aGate's **Modbus TCP Server (aGate :502)** has *
 
 ### 15000–15043, register by register
 
-Raw uint16 values from one site (#132). V10R01B04D00: the undated scan in the [Extensions Manifest](FRANKLINWH_EXTENSIONS_MANIFEST.md). V12R02B60D00: the 2026-10-20 re-scan and an owner read on 2026-10-31 (15000–15039 only). **Candidates are inferred from equal or near values in the same capture, not measured meanings**; none is used by the library. Each register has an entry in `firmware_quirks.json` (`ext_15000` … `ext_15043`; 15013, 15016 and 15035 keep their earlier ids), all with `mapped: false`.
+Raw uint16 values from one site (#132). V10R01B04D00: the undated scan in the [Extensions Manifest](FRANKLINWH_EXTENSIONS_MANIFEST.md). V12R02B60D00: the 2026-10-20 re-scan and an owner read on 2026-10-31 (15000–15039 only). **Candidates are inferred from equal or near values in the same capture, not measured meanings**; none is used by the library. Each register has an entry in `firmware_quirks.json` (`ext_15000` … `ext_15043`; 15013, 15016 and 15035 keep their earlier ids). 15018–15021 are named in `EXTENSION_REGISTRY` (`mapped: true`); the rest have `mapped: false`.
 
 | PDU | V10 | V12 10-20 | V12 10-31 | Meaning |
 |---|---|---|---|---|
@@ -56,10 +56,10 @@ Raw uint16 values from one site (#132). V10R01B04D00: the undated scan in the [E
 | 15015 | 61 | 65511 | 65512 | Meaning unknown: low word of a signed pair with 15014 (-25 on 2026-10-20, -24 on 2026-10-31). |
 | 15016 | 2 | 2 | 2 | Inferred: status. 2 normal, 6 dispatch, 3 likely off-grid, 1 likely start-up (week of bridge history). |
 | 15017 | 20 | 20 | 20 | Candidate: same value as 16002 (20) on every read. |
-| 15018 | 65535 | 5000 | 5000 | Candidate: M702 WChaRteMaxRtg (5000 on V12); 65535 on V10. |
-| 15019 | 65535 | 5000 | 5000 | Candidate: M702 WDisChaRteMaxRtg (5000 on V12); 65535 on V10. |
-| 15020 | 13600 | 13600 | 13600 | Candidate: M713 WHRtg (13600 on every read). |
-| 15021 | 1 | 1 | 1 | Meaning unknown: 1 on every read. |
+| 15018 | 65535 | 5000 | 5000 | **Max charge rate, W** (`WChaRteMaxRtg`, our name): equals M702 `WChaRteMaxRtg` on every V12 read; 65535 (not implemented) on V10. |
+| 15019 | 65535 | 5000 | 5000 | **Max discharge rate, W** (`WDisChaRteMaxRtg`, our name): equals M702 `WDisChaRteMaxRtg` on every V12 read; 65535 (not implemented) on V10. |
+| 15020 | 13600 | 13600 | 13600 | **Battery energy rating, Wh** (`WHRtg`, our name): equals M713 `WHRtg` on every read. |
+| 15021 | 1 | 1 | 1 | **Likely the number of aPowers** (`APowerCount`, our name): 1 on every read, on a one-aPower site. Not proven until a site with more aPowers reads it. |
 | 15022 | 5581 | 65533 | 65475 | Confirmed 2026-11-17 (V12): inverter AC power, int16, equal to M701 `W`. V10 not checked. |
 | 15023 | 0 | 0 | 0 | Meaning unknown; read 0 on every capture. |
 | 15024 | 49969 | 50010 | 50030 | Candidate: grid frequency x 1000 (49969, 50010, 50030). |

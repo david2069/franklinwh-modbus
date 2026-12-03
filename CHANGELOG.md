@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `EXTENSION_REGISTRY` names 15018–15021: max charge rate (`WChaRteMaxRtg`, W), max discharge rate (`WDisChaRteMaxRtg`, W), battery energy rating (`WHRtg`, Wh), and the likely aPower count (`APowerCount`, status `inferred`). The first three equal the SunSpec ratings on every read. Names are ours; FranklinWH does not document these registers.
+
 ### Changed
 - **17000 register map updated with the live test results (#157).** Charge at 1000–5000 W from the grid, stop and hold at the target SoC, and timeout expiry (clears 17022 only) are now recorded as tested; `DispTmOut` is TESTED, not GUESS. Adds the V12R02B65D00 data points: Model 704 charge still refused there, and one aGate reboot during a 17000 charge, cause not established.
 
