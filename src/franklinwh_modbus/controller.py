@@ -3154,8 +3154,6 @@ class FranklinWHController:
             if read_only_regs:
                 readonly_str = ', '.join(read_only_regs)
                 recommendations.append(f"ℹ Extension registers read-only: {readonly_str} (writes accepted but not applied)")
-        else:
-            recommendations.append("ℹ Extension write test not completed (run --status to test)")
         
         # Determine overall health
         if any([not checks['connection'], not checks['model_704'], not checks['soc_safe']]):

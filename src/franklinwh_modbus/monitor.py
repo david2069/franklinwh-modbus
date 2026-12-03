@@ -7,7 +7,7 @@ A terminal-based dashboard that mirrors the web dashboard functionality
 with real-time updates and interactive control.
 
 Usage:
-    python franklinwh_cli.py -i YOUR_AGATE_IP --monitor
+    franklinwh-modbus -i YOUR_AGATE_IP --monitor
     python franklinwh_monitor.py -i YOUR_AGATE_IP --refresh 2
 
 Keyboard Shortcuts:
@@ -378,7 +378,11 @@ class CLIMonitor:
                 unit_id=self.config.unit_id,
                 timeout=self.config.timeout
             )
-            self.controller.connect()
+            if not self.controller.connect():
+                # quiet mode hides the controller's log line; say it here (#166)
+                print(f"Connection failed: could not connect to "
+                      f"{self.config.ip_address}:{self.config.port}", file=sys.stderr)
+                return False
             return True
         except Exception as e:
             if self.console:

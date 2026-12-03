@@ -96,8 +96,8 @@ docs/ADDON_SPAN_PANEL_INTEGRATION.md
 docs/SUNSPEC_DER_SEQUENCING_REFERENCE.md
 docs/DEVELOPMENT.md
 
-# Root-level duplicate CLI (canonical is tools/franklinwh_cli.py)
-franklinwh_cli.py
+# Root-level duplicate CLI (the CLI is src/franklinwh_modbus/cli.py; tools/franklinwh_cli.py runs it)
+/franklinwh_cli.py
 
 # Internal hardware test runner
 run_hardware_tests.py

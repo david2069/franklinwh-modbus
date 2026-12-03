@@ -25,6 +25,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Home Automation",
     "Topic :: System :: Hardware",
 ]
@@ -32,6 +33,9 @@ classifiers = [
 [project.optional-dependencies]
 dev = ["pytest>=7.0.0", "pytest-mock>=3.0.0"]
 monitor = ["rich>=13.0.0"]
+
+[project.scripts]
+franklinwh-modbus = "franklinwh_modbus.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/david2069/franklinwh-modbus"

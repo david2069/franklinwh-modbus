@@ -2,7 +2,9 @@
 
 *Last Updated: 2026-05-15 18:56 | Version: 1.2.0*
 
-The `franklinwh_cli.py` tool is the primary interface for controlling and monitoring FranklinWH aGate systems via Modbus TCP. It supports both native hardware modes and advanced virtual software orchestration.
+The `franklinwh-modbus` command is the primary interface for controlling and monitoring FranklinWH aGate systems via Modbus TCP. It supports both native hardware modes and advanced virtual software orchestration.
+
+It is installed with the package (`pip install franklinwh-modbus`). From a source checkout without installing, run `python tools/franklinwh_cli.py` from the repository root instead; the options are the same.
 
 ### Master Option Reference
 
@@ -45,6 +47,8 @@ The `franklinwh_cli.py` tool is the primary interface for controlling and monito
 | **Diagnostics** | `--status` | Snapshot of current metrics. | Checking SoC and current power flow via terminal. |
 | | `--monitor` | Launch interactive terminal dashboard (TUI). | Real-time visual monitoring of system parameters. |
 | | `--healthcheck` | Comprehensive hardware diagnostic scan. | Troubleshooting "Zombie States" or Modbus connection issues. |
+| | `--json` | With `--status`, `--healthcheck` or `--check-alarms`: one JSON document on stdout, nothing else (logs go to stderr). | Scripts and automations (`\| jq`). |
+| | `--no-banner` | Leave out the licence/disclaimer notice for this run. | Clean terminal output in scripts. |
 | | `--check-alarms` | Decode hardware error and alarm bitfields. | Diagnosing battery internal faults or grid error codes. |
 | | `--clear-alarms` | Clear/reset persistent alarms. | Writing to AlarmReset to clear transient alarm codes. |
 | | `--test-extension-write`| Test extension register writability. | Writing test values to 15507-15509 and reading them back (⚠️ writes to the device). |
@@ -64,15 +68,15 @@ The `franklinwh_cli.py` tool is the primary interface for controlling and monito
 ### Force Charge for 1 Hour with Safety Timeout
 ```bash
 # Charges at 3000W, reverts to cloud control automatically after 3600s
-python3 tools/franklinwh_cli.py -i 192.0.2.110 --charge 3000 --revert 3600 --loop
+franklinwh-modbus -i 192.0.2.110 --charge 3000 --revert 3600 --loop
 ```
 
 ### Run Virtual Peak Shaving
 ```bash
-python3 tools/franklinwh_cli.py -i 192.0.2.110 --vmode peak_shave --threshold 1500
+franklinwh-modbus -i 192.0.2.110 --vmode peak_shave --threshold 1500
 ```
 
 ### Execute a Hardware Test Sequence
 ```bash
-python3 tools/franklinwh_cli.py -i 192.0.2.110 --sequence-file examples/test_write_reversion.json
+franklinwh-modbus -i 192.0.2.110 --sequence-file examples/test_write_reversion.json
 ```

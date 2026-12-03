@@ -734,7 +734,7 @@ class VirtualModeController:
             if not cleanup_ok:
                 logger.warning(
                     f"Could not release Modbus control! "
-                    f"Manually run: franklinwh_cli.py -i {self.ctrl.ip_address} --stop"
+                    f"Manually run: franklinwh-modbus -i {self.ctrl.ip_address} --stop"
                 )
 
 
