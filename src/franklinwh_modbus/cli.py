@@ -29,6 +29,7 @@ import os
 import time
 
 from franklinwh_modbus import (
+    __version__,
     FranklinWHController,
     VirtualModeController,
     VirtualMode,
@@ -111,48 +112,50 @@ def create_parser():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s -i 192.168.1.100 --status
+  %(prog)s -i 192.0.2.110 --status
   
   # Native hardware mode (Register 15507)
-  %(prog)s -i 192.168.1.100 --mode backup
+  %(prog)s -i 192.0.2.110 --mode backup
   
   # Virtual software mode (Orchestrated control loop)
-  %(prog)s -i 192.168.1.100 --vmode self_consumption --target-soc 90
+  %(prog)s -i 192.0.2.110 --vmode self_consumption --target-soc 90
   
   # Explicit action flags (Direct register control)
-  %(prog)s -i 192.168.1.100 --charge 3000 --duration 3600
-  %(prog)s -i 192.168.1.100 --discharge 3000 --duration 3600
-  %(prog)s -i 192.168.1.100 --standby
+  %(prog)s -i 192.0.2.110 --charge 3000 --duration 3600
+  %(prog)s -i 192.0.2.110 --discharge 3000 --duration 3600
+  %(prog)s -i 192.0.2.110 --standby
   
   # Use maximum rated power (from M702 nameplate)
-  %(prog)s -i 192.168.1.100 --max-charge --duration 3600
-  %(prog)s -i 192.168.1.100 --max-discharge --duration 3600
+  %(prog)s -i 192.0.2.110 --max-charge --duration 3600
+  %(prog)s -i 192.0.2.110 --max-discharge --duration 3600
   
   # Software timeout (auto-reverts to cloud control)
-  %(prog)s -i 192.168.1.100 --charge 3000 --revert 3600
+  %(prog)s -i 192.0.2.110 --charge 3000 --revert 3600
   
   # Legacy --power with sign (Software orchestrated)
-  %(prog)s -i 192.168.1.100 --vmode manual --power 3000 --duration 3600   # Charge
-  %(prog)s -i 192.168.1.100 --vmode manual --power -3000 --duration 3600  # Discharge
+  %(prog)s -i 192.0.2.110 --vmode manual --power 3000 --duration 3600   # Charge
+  %(prog)s -i 192.0.2.110 --vmode manual --power -3000 --duration 3600  # Discharge
 
   # Sequencing (Multi-step register control / Polling / Verification)
   # Execute sequence steps from a JSON file:
-  %(prog)s -i 192.168.1.100 --sequence-file examples/sequencer/basic_charge_release.json
+  %(prog)s -i 192.0.2.110 --sequence-file examples/sequencer/basic_charge_release.json
 
   # Execute in-line read sequence (Note single quotes wrapping the double-quoted JSON):
-  %(prog)s -i 192.168.1.100 --sequence '{"reads": ["714.DCW", "701.W"]}'
+  %(prog)s -i 192.0.2.110 --sequence '{"reads": ["714.DCW", "701.W"]}'
 
   # Execute in-line direct write sequence (automatically wrapped as a single step):
-  %(prog)s -i 192.168.1.100 --sequence '{"704.WSetEna": 1, "704.WSetPct": 30}'
+  %(prog)s -i 192.0.2.110 --sequence '{"704.WSetEna": 1, "704.WSetPct": 30}'
 
   # WARNING: Custom setpoints override standard cloud control. Always release when done!
   # Release remote control (stop VPP mode) and return to normal automatic cloud control:
-  %(prog)s -i 192.168.1.100 --stop
-  %(prog)s -i 192.168.1.100 --sequence '{"704.WSetEna": 0, "704.WSetPct": 0}'
+  %(prog)s -i 192.0.2.110 --stop
+  %(prog)s -i 192.0.2.110 --sequence '{"704.WSetEna": 0, "704.WSetPct": 0}'
         """
     )
     
     # Connection
+    parser.add_argument('-V', '--version', action='version',
+                        version=f'%(prog)s {__version__}')
     parser.add_argument('-i', '--ip', required=True, help='aGate IP address')
     parser.add_argument('-p', '--port', type=int, default=502, help='Modbus port (default: 502)')
     parser.add_argument('-u', '--unit', type=int, default=2, help='Modbus unit ID (default: 2)')
@@ -161,7 +164,8 @@ Examples:
     
     # Control modes
     parser.add_argument('--mode', type=native_mode_type,
-                       help='Switch NATIVE hardware operating mode (Register 15507). '
+                       help='Experimental: request a NATIVE operating mode via register 15507. '
+                            'Tested firmware does not act on this write. '
                             'Aliases: backup, self, sc, tou, etc.')
     parser.add_argument('--vmode', type=virtual_mode_type,
                        help='Run VIRTUAL software operating mode (Emulated orchestration). '
@@ -225,9 +229,11 @@ Examples:
                         help='Do not log the licence/disclaimer notice for this run')
     parser.add_argument('--stop', action='store_true', help='Stop control and exit')
     parser.add_argument('--clear-alarms', action='store_true', help='Clear/reset alarms (write to AlarmReset)')
-    parser.add_argument('--test-extension-write', action='store_true', help='Test extension register writability (15507-15509)')
+    parser.add_argument('--test-extension-write', action='store_true', help='Experimental: try a write to 15507-15509 and report the result '
+                            '(tested firmware does not act on these writes)')
     parser.add_argument('--check-span', action='store_true',
-                       help='Scan local network for SPAN panels and check extension register writability')
+                       help='Experimental: scan the local network for SPAN panels and show any '
+                            'extension write test result (tested firmware does not act on these writes)')
     
     # Schedule validation
     parser.add_argument('--show-schedule', metavar='FILE', help='Display schedule file')

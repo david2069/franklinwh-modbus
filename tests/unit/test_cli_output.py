@@ -141,3 +141,18 @@ def test_monitor_connect_failure_is_reported(capsys):
     with patch.object(FranklinWHController, 'connect', return_value=False):
         assert mon.connect() is False
     assert f'could not connect to {IP}:502' in capsys.readouterr().err
+
+
+def test_version_needs_no_ip(capsys):
+    from franklinwh_modbus import __version__
+    with pytest.raises(SystemExit) as e:
+        cli.create_parser().parse_args(['--version'])
+    assert e.value.code == 0
+    assert __version__ in capsys.readouterr().out
+
+
+def test_help_has_no_private_addresses_or_writability_claims(capsys):
+    with pytest.raises(SystemExit):
+        cli.create_parser().parse_args(['--help'])
+    text = capsys.readouterr().out
+    assert '192.168.' not in text and 'writability' not in text
