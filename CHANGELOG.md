@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- 17000 page: the scope warning and introduction now include V12R02B65D00 (charge and discharge tested 2026-12-04); it still said V12R02B60D00 only.
+
 ## [0.16.0b2] - 2026-12-04
 
 > **Beta (pre-release).** `pip install franklinwh-modbus` stays on 0.15.0; install this one with `pip install --pre franklinwh-modbus` or `==0.16.0b2`. It includes everything listed under 0.16.0b1, which was tagged but never published. The 17000 dispatch is experimental: FranklinWH does not document these registers, and they were measured on one site. No breaking changes.
