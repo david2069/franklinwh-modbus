@@ -3,6 +3,9 @@
 !!! warning "Experimental"
     FranklinWH does not document these registers. Everything here was measured on **one site** (one aPower, firmware **V12R02B60D00**). Behaviour on other firmware, other sites or more than one aPower is unknown. Use it only if you are testing it, and watch the battery while you do.
 
+!!! danger "Turn off Smart Energy Dispatch first"
+    FranklinWH's **Smart Energy Dispatch** ("Energy Optimiser" in the app) cannot be seen over Modbus: the aGate reports Self-Consumption, with the Self-Consumption reserve. Check the mode in the app before dispatching. If it's on, a 17000 command overrides FranklinWH's plan, and the library checks a discharge against the wrong reserve (#164). Also check the app's grid-charge setting: one 17000 grid charge on V12R02B65D00 ran with grid charging set to "not allowed" and ended in an aGate reboot, cause not established.
+
 ## Why it exists
 
 On V12R02B60D00 the aGate refuses every SunSpec Model 704 **charge** command (exception 3, #92). On that firmware, registers 17022–17027 are the only charge path found so far: in tests they charged at 1000–5000 W (from the grid too, with no PV) and discharged at 5000 W, and the battery stopped at the target SoC every time.

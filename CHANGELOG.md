@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- **Smart Energy Dispatch can't be detected over Modbus (#164).** While it runs, the aGate reports Self-Consumption and the Self-Consumption reserve, so the library does too. The 17000 and quirks pages now say to check the mode in the app before dispatching.
+
 ### Added
 - `EXTENSION_REGISTRY` names 15018–15021: max charge rate (`WChaRteMaxRtg`, W), max discharge rate (`WDisChaRteMaxRtg`, W), battery energy rating (`WHRtg`, Wh), and the likely aPower count (`APowerCount`, status `inferred`). The first three equal the SunSpec ratings on every read. Names are ours; FranklinWH does not document these registers.
 

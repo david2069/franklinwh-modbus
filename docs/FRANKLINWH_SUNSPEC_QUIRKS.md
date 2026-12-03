@@ -172,6 +172,7 @@ The FranklinWH extension registers (15000–15043, 15500–15513, 16000–16002)
 Quirks covered there:
 - 15509 (TOU reserve) reads the same value as 15508 on **V10R01B04D00** (confirmed 2026-10-18). This is **fixed on V12R02B60D00**, where 15509 holds the TOU reserve (2026-10-20/21; [snapshot](SUNSPEC_SNAPSHOT_2026-10-20_V12R02B60D00.md); #63).
 - The 15507 operating-mode values are under review (#75).
+- **Smart Energy Dispatch is invisible over Modbus** (V12R02B65D00, 2026-12-03, #164): while it ran, 15507 read 2 (Self-Consumption), 15508/15509 read the Self-Consumption and TOU reserves (its own 13 % reserve appears nowhere), 15016 read 2 and 17022–17027 stayed at rest. The library reports Self-Consumption. Don't send Model 704 or 17000 commands while it's on.
 - 16000 gives the home load at ~1 W resolution (15506 is in ~100 W steps).
 
 ### Official SunSpec PICS Reference
