@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `EXTENSION_REGISTRY` names 15018–15021: max charge rate (`WChaRteMaxRtg`, W), max discharge rate (`WDisChaRteMaxRtg`, W), battery energy rating (`WHRtg`, Wh), and the likely aPower count (`APowerCount`, status `inferred`). The first three equal the SunSpec ratings on every read. Names are ours; FranklinWH does not document these registers.
+
 ## [0.16.0b1] - 2026-12-03
 
 > **Beta (pre-release).** `pip install franklinwh-modbus` stays on 0.15.0; install this one with `pip install --pre franklinwh-modbus` or `==0.16.0b1`. The 17000 dispatch is experimental: FranklinWH does not document these registers, and they were measured on one site and one firmware (V12R02B60D00). No breaking changes.
