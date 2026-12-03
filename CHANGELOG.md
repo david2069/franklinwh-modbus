@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Firmware data (V12R02B65D00)
+- `firmware_quirks.json`: first V12R02B65D00 observations. M704 charge refused (exception 3, measured); discharge refused too (owner report); 16001 active reserve 5 % in Self-Consumption and 13 % in Smart Energy Dispatch; M713 SoC is whole percent (new `m713_soc_resolution`).
+- `franklinwh_17000.json`: StorSoC seen on V12R02B65D00; one read after an aGate reboot showed the dispatch values kept (whether a dispatch resumes is unknown).
+
 ### CLI (#166)
 - **New: the `franklinwh-modbus` command.** `pip install franklinwh-modbus` now installs the CLI. Its code moved from `tools/franklinwh_cli.py` to `franklinwh_modbus.cli`; `python tools/franklinwh_cli.py` (from the repository root) still works and runs the same code.
 - **New: `-V` / `--version`** prints the installed version.

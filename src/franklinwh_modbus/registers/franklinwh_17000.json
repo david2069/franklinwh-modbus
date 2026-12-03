@@ -40,6 +40,7 @@
       "At the target SoC the battery stops and stays in standby (about -30 W) while DispEna is still 1.",
       "Timeout expiry clears DispEna only; DispMod, DispW, DispTmOut and DispSoC keep their values, so a release writes all of them.",
       "V12R02B65D00: one 3000 W charge ended in an aGate reboot about 75 s in; the cause is not established (the aGate also went offline earlier that day with no dispatch).",
+      "V12R02B65D00: at the first read after that reboot DispEna-DispSoC still held the charge ([1, 1, 3000, 0, 600, 570]) with battery power 0 W and the aPower offline. One read; released straight after, so whether a dispatch resumes after a reboot is unknown.",
       "Not tested: two clients writing, more than one aPower."
     ]
   },
@@ -280,17 +281,19 @@
       "size": 1,
       "name": "StorSoC",
       "label": "State of charge",
-      "desc": "State of charge in 0.1 % steps; finer than M713 SoC.",
+      "desc": "State of charge in 0.1 % steps; finer than M713 SoC, which reads whole percent on V12R02B65D00 (55.5 here while M713 read 56.0).",
       "type": "uint16",
       "units": "%",
       "sf": -1,
       "access": "R",
       "status": "CONFIRMED",
       "evidence": [
-        "C"
+        "C",
+        "L"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ]
     },
     {

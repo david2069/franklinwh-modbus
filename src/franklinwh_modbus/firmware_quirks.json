@@ -48,6 +48,17 @@
             "david2069/franklinwh-modbus#104"
           ],
           "note": "c8: WSetMod=1, WSet=+5000 -> M714 DCW +4900 to +5000 W, M701 W about -4710 W, 3 of 3 runs (docs/SUNSPEC_M704_V12_CONFORMANCE_RESULTS.md)."
+        },
+        {
+          "firmware": "V12R02B65D00",
+          "value": "not measured: a discharge command was refused with exception 3",
+          "status": "reported",
+          "date": "2026-12-03",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-modbus#92"
+          ],
+          "note": "Owner report (CLI monitor): both charge and discharge refused with exception 3. On V12R02B60D00 a positive WSet discharged; that no longer works here. Which points the monitor wrote is not recorded."
         }
       ],
       "library_handling": {
@@ -141,6 +152,17 @@
             "david2069/franklinwh-modbus#104"
           ],
           "note": "c6: WSetMod=1, WSet=-500 W (FC16 0xFFFF 0xFE0C) while WSetEna=0, 3 of 3 runs, SoC 88-90 %. Other magnitudes and a write while enabled not tested."
+        },
+        {
+          "firmware": "V12R02B65D00",
+          "value": "refused with exception 3",
+          "status": "measured",
+          "date": "2026-12-03",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-modbus#92"
+          ],
+          "note": "WSetEna=1, WSetMod=1, WSet=-1000 W in one FC16 write to 40319 (0x0001 0xFFFF 0xFC18), 1 run, SoC 56 %, Self-Consumption."
         }
       ],
       "library_handling": {
@@ -377,6 +399,17 @@
             "docs/SUNSPEC_SNAPSHOT_2026-10-20_V12R02B60D00.md"
           ],
           "note": "SC, TOU and EB read 2026-10-21 AEDT (#63); EB read again 2026-10-28 with the same result. Whether the EB reserve is ever other than 100 is not verified."
+        },
+        {
+          "firmware": "V12R02B65D00",
+          "value": "active reserve: 5 in Self-Consumption, 13 in Smart Energy Dispatch (15507 reads 2 in both)",
+          "status": "measured",
+          "date": "2026-12-03",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-modbus#164"
+          ],
+          "note": "One scan in each mode, a few minutes apart. The active reserve register in franklinwh_17000.json agreed (0.1 % units)."
         }
       ],
       "library_handling": {},
@@ -3494,6 +3527,33 @@
       ],
       "library_handling": {
         "franklinwh-modbus": "read_alarms() reports them raw and names active bits in 'decoded'."
+      }
+    },
+    "m713_soc_resolution": {
+      "point": "M713 SoC",
+      "description": "Resolution of M713 SoC compared with the state of charge in the dispatch block (franklinwh_17000.json, StorSoC).",
+      "our_assessment": {
+        "value": "quirk",
+        "basis": "M713 SoC has a scale factor that allows decimals; the value is whole percent."
+      },
+      "vendor_position": {
+        "value": "unknown"
+      },
+      "observations": [
+        {
+          "firmware": "V12R02B65D00",
+          "value": "whole percent (56.0) while StorSoC read 55.5 %",
+          "status": "measured",
+          "date": "2026-12-03",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-modbus#159"
+          ],
+          "note": "Same moment, 1 pair of reads. A dispatch target of SoC + 0.5 % from StorSoC is refused by the library's check against M713."
+        }
+      ],
+      "library_handling": {
+        "franklinwh-modbus": "0.16.0 (unreleased): the dispatch target check uses M713 SoC."
       }
     }
   }
