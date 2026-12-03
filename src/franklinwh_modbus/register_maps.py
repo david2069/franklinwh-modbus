@@ -1,7 +1,7 @@
 """Register maps for FranklinWH registers outside SunSpec (#157). Data only, no I/O.
 
 franklinwh_17000: registers 17000-17099. FranklinWH does not document them;
-everything was measured on one site (V12R02B60D00) and is experimental.
+measured on one site (V12R02B60D00, V12R02B65D00).
 """
 import json
 from importlib import resources

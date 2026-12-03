@@ -69,7 +69,7 @@ __all__ = [
     'ModbusExceptionError',
     'ModbusIOError',
     'EXTENSION_REGISTRY',
-    # Experimental 17000 register map (#157)
+    # 17000 register map (#157)
     'load_register_map',
     'codec',
     # Modes
