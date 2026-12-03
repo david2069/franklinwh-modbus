@@ -170,7 +170,7 @@ All commands take `-i <aGate IP>`. Add `--dry-run` to any control command to see
 | `--self-reserve PCT` / `--tou-reserve PCT` | Reserves | `set_self_consumption_reserve(pct)` / `set_tou_reserve(pct)` | ⚠️ 15508 / 15509 |
 | `--vmode self\|tou\|peak-shave\|…` | Software ("virtual") mode loop | `VirtualModeController`, §6 | ⚠️ M704 |
 | `--clear-alarms` | Reset alarms | `ctrl.clear_alarms()` | ⚠️ M715 AlarmReset |
-| `--test-extension-write` | Experimental: writes test values to 15507–15509, reads back, restores (tested firmware does not act on them) | `ctrl.test_extension_writability()` | ⚠️ **writes test values to mode and reserves** |
+| `--test-extension-write` | Writes test values to 15507–15509, reads back, restores (does not work on tested firmware) | `ctrl.test_extension_writability()` | ⚠️ **writes test values to mode and reserves** |
 
 ```bash
 python3 tools/franklinwh_cli.py -i 192.0.2.10 --status --detail

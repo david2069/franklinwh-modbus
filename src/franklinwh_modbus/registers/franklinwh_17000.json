@@ -1,7 +1,7 @@
 {
   "id": "franklinwh_17000",
   "label": "FranklinWH aGate 17000-17099 registers",
-  "desc": "Registers 17000-17099 on the FranklinWH aGate. FranklinWH does not document them. Everything here was measured on one site (one aPower, firmware V12R02B60D00, charge and discharge also tested on V12R02B65D00) and is experimental. FC3 holding registers, unit 1, PDU addresses (base 0). Names are ours, in SunSpec style (#157).",
+  "desc": "Registers 17000-17099 on the FranklinWH aGate. FranklinWH does not document them. Everything here was measured on one site (one aPower, firmware V12R02B60D00, charge and discharge also tested on V12R02B65D00). FC3 holding registers, unit 1, PDU addresses (base 0). Names are ours, in SunSpec style (#157).",
   "status_values": {
     "TESTED": "Written on one site and the effect observed.",
     "CONFIRMED": "Matches a SunSpec point in all 3 correlation states.",

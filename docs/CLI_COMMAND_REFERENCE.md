@@ -15,7 +15,7 @@ It is installed with the package (`pip install franklinwh-modbus`). From a sourc
 | | `-u`, `--unit` | Modbus Unit ID (Slave ID, default: `2`). | Use `2` for aGate, `1` for direct PDU access. |
 | | `-b`, `--base-address` | Base Modbus address (default: `40000`). | Adjusting address offset if the registers are shifted. |
 | | `-t`, `--timeout` | Connection wait time (seconds, default: `10.0`). | Increase if on a high-latency WiFi or cellular link. |
-| **Modes** | `--mode` | Experimental: request a **native** operating mode via 15507. Tested firmware does not act on it (see the disclaimer below). | Checking whether new firmware accepts the write. |
+| **Modes** | `--mode` | Request a **native** operating mode via 15507. Does not work on tested firmware (see the disclaimer below). | Checking whether new firmware accepts the write. |
 | | `--vmode` | Run **Virtual Software** orchestration loop. | Orchestrating Peak Shaving, Manual, or Grid-Zero modes. |
 | **Actions** | `--power` | Manual power in watts (+charge, -discharge). | Legacy/compatibility option for orchestrated power control. |
 | | `--charge` | Import power from grid to battery at specified watts. | Force charging before an outage or a low-rate window. |
@@ -52,8 +52,8 @@ It is installed with the package (`pip install franklinwh-modbus`). From a sourc
 | | `-V`, `--version` | Print the installed version and exit (no `-i` needed). | Checking which release is installed. |
 | | `--check-alarms` | Decode hardware error and alarm bitfields. | Diagnosing battery internal faults or grid error codes. |
 | | `--clear-alarms` | Clear/reset persistent alarms. | Writing to AlarmReset to clear transient alarm codes. |
-| | `--test-extension-write`| Experimental: write test values to 15507–15509, read them back and restore them. | Checking new firmware (⚠️ writes to the device; tested firmware does not act on these writes). |
-| | `--check-span` | Experimental: scan the LAN for SPAN panels and show any extension write test result. | Locating SPAN panels on the LAN. |
+| | `--test-extension-write`| Write test values to 15507–15509, read them back and restore them. | Checking new firmware (⚠️ writes to the device; does not work on tested firmware). |
+| | `--check-span` | Scan the LAN for SPAN panels and show any extension write test result. | Locating SPAN panels on the LAN. |
 | **UI & Output** | `-v`, `--verbose` | Enable verbose debug logging. | Troubleshooting detailed Modbus transaction sequences. |
 | | `-q`, `--quiet` | Suppress non-error output. | Useful for scripting or when launching the monitor. |
 | | `--detail` | Enable detailed status output. | Seeing raw register values in the status summary. |

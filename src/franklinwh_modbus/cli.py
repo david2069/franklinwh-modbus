@@ -114,7 +114,7 @@ def create_parser():
 Examples:
   %(prog)s -i 192.0.2.110 --status
   
-  # Native hardware mode (Register 15507, experimental: tested firmware does not act on it)
+  # Native hardware mode (Register 15507; does not work on tested firmware)
   %(prog)s -i 192.0.2.110 --mode backup
   
   # Virtual software mode (Orchestrated control loop)
@@ -164,8 +164,8 @@ Examples:
     
     # Control modes
     parser.add_argument('--mode', type=native_mode_type,
-                       help='Experimental: request a NATIVE operating mode via register 15507. '
-                            'Tested firmware does not act on this write. '
+                       help='Request a NATIVE operating mode via register 15507. '
+                            'Does not work on tested firmware (write accepted, not applied). '
                             'Aliases: backup, self, sc, tou, etc.')
     parser.add_argument('--vmode', type=virtual_mode_type,
                        help='Run VIRTUAL software operating mode (Emulated orchestration). '
@@ -189,9 +189,9 @@ Examples:
     parser.add_argument('--target-soc', type=float, default=100, help='Target SoC (default: 100)')
     parser.add_argument('--reserve', type=int, default=20, help='Reserve percentage (default: 20)')
     parser.add_argument('--self-reserve', type=int,
-                        help='Set native Self-Consumption reserve SOC percentage (Register 15508). Experimental: tested firmware does not act on it.')
+                        help='Set native Self-Consumption reserve SOC percentage (Register 15508). Does not work on tested firmware (writes accepted, not applied).')
     parser.add_argument('--tou-reserve', type=int,
-                        help='Set native TOU reserve SOC percentage (Register 15509). Experimental: tested firmware does not act on it.')
+                        help='Set native TOU reserve SOC percentage (Register 15509). Does not work on tested firmware (writes accepted, not applied).')
     parser.add_argument('--threshold', type=int, default=2000, help='Peak shave threshold (default: 2000)')
     parser.add_argument('--schedule-file', help='TOU schedule JSON file')
     
@@ -229,11 +229,11 @@ Examples:
                         help='Do not log the licence/disclaimer notice for this run')
     parser.add_argument('--stop', action='store_true', help='Stop control and exit')
     parser.add_argument('--clear-alarms', action='store_true', help='Clear/reset alarms (write to AlarmReset)')
-    parser.add_argument('--test-extension-write', action='store_true', help='Experimental: try a write to 15507-15509 and report the result '
-                            '(tested firmware does not act on these writes)')
+    parser.add_argument('--test-extension-write', action='store_true', help='Write test values to 15507-15509 and report the result. '
+                            'Does not work on tested firmware (writes accepted, not applied).')
     parser.add_argument('--check-span', action='store_true',
-                       help='Experimental: scan the local network for SPAN panels and show any '
-                            'extension write test result (tested firmware does not act on these writes)')
+                       help='Scan the local network for SPAN panels and show any extension '
+                            'write test result. Extension writes do not work on tested firmware.')
     
     # Schedule validation
     parser.add_argument('--show-schedule', metavar='FILE', help='Display schedule file')

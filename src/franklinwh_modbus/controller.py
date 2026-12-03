@@ -125,7 +125,7 @@ class FranklinWHController:
     EB_RESERVE_PCT = 100         # Emergency Backup holds the battery full (16001 = 100 measured; #90)
     
     # Battery dispatch block 17022-17027 (#157). Not documented by FranklinWH;
-    # measured on V12R02B60D00 and V12R02B65D00. Experimental: used only with backend='17000'.
+    # measured on V12R02B60D00 and V12R02B65D00. Used only with backend='17000'.
     DISP_ENA = 17022             # 0 disabled, 1 enabled
     DISP_MOD = 17023             # 1 charge, 2 discharge
     DISP_W = 17024               # power magnitude, W
@@ -1897,7 +1897,7 @@ class FranklinWHController:
         backend: str = 'sunspec',
         target_soc: Optional[float] = None,
     ) -> Tuple[bool, str]:
-        """Send battery control command via Model 704 (or, experimental, registers 17022-17027).
+        """Send battery control command via Model 704 (or registers 17022-17027).
         
         Args:
             command: BatteryCommand with power_watts and direction
@@ -1917,8 +1917,8 @@ class FranklinWHController:
                 across threads or polled concurrently, leave duration_s unset
                 and release from your own watchdog under your own lock.
             dry_run: If True, report what would happen without writing
-            backend: 'sunspec' (default): Model 704. '17000': EXPERIMENTAL
-                battery dispatch through registers 17022-17027, which
+            backend: 'sunspec' (default): Model 704. '17000': battery
+                dispatch through registers 17022-17027, which
                 FranklinWH does not document; measured on V12R02B60D00 and
                 V12R02B65D00, where M704 refuses charge (#92, #157). See
                 _send_command_17000().
@@ -2066,17 +2066,17 @@ class FranklinWHController:
             return True
         if regs == self.DISP_AT_REST:
             return True
-        logger.info(f"Releasing 17000 dispatch: 17022-17027 = {regs} -> at rest [#157 experimental]")
+        logger.info(f"Releasing 17000 dispatch: 17022-17027 = {regs} -> at rest [#157]")
         self._write_17000_release()
         return self.read_registers(self.DISP_ENA, 6) == self.DISP_AT_REST
     
     def _send_command_17000(self, command: BatteryCommand, duration_s: Optional[int],
                             dry_run: bool, target_soc: Optional[float]) -> Tuple[bool, str]:
-        """EXPERIMENTAL battery dispatch through registers 17022-17027 (#157).
+        """Battery dispatch through registers 17022-17027 (#157).
         
-        FranklinWH does not document these registers. Measured on one site,
-        V12R02B60D00, where M704 refuses charge (#92): 1000 W charge and
-        5000 W discharge, stopping at the target SoC.
+        FranklinWH does not document these registers. Tested on one site,
+        V12R02B60D00 and V12R02B65D00, where M704 refuses charge (#92):
+        charge 1000-5000 W and discharge 2000-5000 W, stopping at the target SoC.
         
         - Watts only; a percent command is refused, not converted.
         - 0 W releases the dispatch (17022 = 0).
@@ -2094,8 +2094,8 @@ class FranklinWHController:
         if command.mode == ControlMode.W_MAX_PCT:
             return False, "backend='17000' takes watts (mode WATTS); a percent command is not converted"
         if not self._disp17000_warned:
-            logger.warning("Battery dispatch through registers 17022-17027 is EXPERIMENTAL: "
-                           "FranklinWH does not document them; measured on V12R02B60D00 and V12R02B65D00, one site (#157)")
+            logger.warning("Battery dispatch through registers 17022-17027: "
+                           "FranklinWH does not document them; tested on V12R02B60D00 and V12R02B65D00, one site (#157)")
             self._disp17000_warned = True
         
         watts = self._validate_power(command.power_watts)
@@ -2166,10 +2166,10 @@ class FranklinWHController:
                 self._safe_release_17000()
                 return False, (f"Command not applied: read back 17022-17027 = {got} "
                                f"(expected {expected}); 17000 dispatch released")
-            logger.info(f"17000 dispatch: {summary} [#157 experimental]")
+            logger.info(f"17000 dispatch: {summary} [#157]")
             if duration_s and duration_s > 0:
                 self._start_command_timer(duration_s)
-            return True, f"Command Sent (17000, experimental): {summary}"
+            return True, f"Command Sent (17000): {summary}"
         
         try:
             return self._with_retry(_do_send, max_retries=2)
@@ -2185,7 +2185,7 @@ class FranklinWHController:
     
     @_io
     def read_battery_dispatch_status(self) -> Dict[str, Any]:
-        """EXPERIMENTAL: read the 17000 dispatch block and battery state (#157).
+        """Read the 17000 dispatch block and battery state (#157).
         
         Registers 17010-17014 and 17022-17027, which FranklinWH does not
         document (measured on V12R02B60D00 and V12R02B65D00). battery_power_w uses the device

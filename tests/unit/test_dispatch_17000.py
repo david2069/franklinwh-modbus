@@ -1,4 +1,4 @@
-"""Experimental battery dispatch through registers 17022-17027 (#157).
+"""Battery dispatch through registers 17022-17027 (#157).
 
 Runs pysunspec2's real ModbusClientTCP against the in-process Modbus server
 from test_register_io, so FC06/FC16 framing, read-back and exception
@@ -47,7 +47,7 @@ def test_charge_write_order_and_frames(ctrl, server):
                              (17023, [1]), (17022, [1])]
     funcs = [f for f, a, _ in server.requests if f in (6, 16)]
     assert funcs == [16, 6, 6, 6, 6]
-    assert 'experimental' in msg
+    assert msg.startswith('Command Sent (17000)')
 
 
 def test_discharge_defaults_to_reserve_plus_margin(ctrl, server):
