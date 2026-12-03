@@ -114,7 +114,7 @@ def create_parser():
 Examples:
   %(prog)s -i 192.0.2.110 --status
   
-  # Native hardware mode (Register 15507)
+  # Native hardware mode (Register 15507, experimental: tested firmware does not act on it)
   %(prog)s -i 192.0.2.110 --mode backup
   
   # Virtual software mode (Orchestrated control loop)
@@ -189,9 +189,9 @@ Examples:
     parser.add_argument('--target-soc', type=float, default=100, help='Target SoC (default: 100)')
     parser.add_argument('--reserve', type=int, default=20, help='Reserve percentage (default: 20)')
     parser.add_argument('--self-reserve', type=int,
-                        help='Set native Self-Consumption reserve SOC percentage (Register 15508). Not applied on all firmware.')
+                        help='Set native Self-Consumption reserve SOC percentage (Register 15508). Experimental: tested firmware does not act on it.')
     parser.add_argument('--tou-reserve', type=int,
-                        help='Set native TOU reserve SOC percentage (Register 15509). Not applied on all firmware.')
+                        help='Set native TOU reserve SOC percentage (Register 15509). Experimental: tested firmware does not act on it.')
     parser.add_argument('--threshold', type=int, default=2000, help='Peak shave threshold (default: 2000)')
     parser.add_argument('--schedule-file', help='TOU schedule JSON file')
     

@@ -4,7 +4,7 @@
     FranklinWH does not document these registers. Everything here was measured on **one site** (one aPower, firmware **V12R02B60D00**). Behaviour on other firmware, other sites or more than one aPower is unknown. Use it only if you are testing it, and watch the battery while you do.
 
 !!! danger "Turn off Smart Energy Dispatch first"
-    FranklinWH's **Smart Energy Dispatch** ("Energy Optimiser" in the app) is not reported as a mode over Modbus: 15507 reads Self-Consumption. Its reserve is visible (16001), and the library applies it, but nothing tells the library that FranklinWH's own dispatch plan is running. Check the mode in the app before dispatching: if it's on, a 17000 command overrides FranklinWH's plan (#164). Also check the app's grid-charge setting: one 17000 grid charge on V12R02B65D00 ran with grid charging set to "not allowed" and ended in an aGate reboot, cause not established.
+    FranklinWH's **Smart Energy Dispatch** ("Energy Optimiser" in the app) is not reported as a mode over Modbus: 15507 reads Self-Consumption. Its reserve is visible (16001), and the library applies it, but nothing tells the library that FranklinWH's own dispatch plan is running. Check the mode in the app before dispatching: if it's on, a 17000 command overrides FranklinWH's plan (#164). Also check the app's grid-charge setting: one 17000 grid charge on V12R02B65D00 ran with grid charging set to "not allowed" and ended in an aGate reboot, cause not established. A retest on 2026-12-04, with grid charging allowed, ran charge (1000 and 3000 W) and discharge (2000 W) with no reboot.
 
 ## Why it exists
 
