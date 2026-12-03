@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0b3] - 2026-12-04
+
+> **Beta (pre-release).** `pip install franklinwh-modbus` stays on 0.15.0; install this one with `pip install --pre franklinwh-modbus` or `==0.16.0b3`. Wording and docs only since 0.16.0b2; no code-path changes. No breaking changes.
+
 ### Changed
 - **17000 battery dispatch is no longer labelled experimental.** Charge and discharge work on V12R02B60D00 and V12R02B65D00 (one site); the docs and log messages now say what was tested and still say FranklinWH does not document these registers. The doc page is now `BATTERY_DISPATCH_17000.md`. `backend='17000'` is still opt-in; Model 704 stays the default. The command result reads "Command Sent (17000): ...".
 - CLI help: the extension-write options say "does not work on tested firmware" instead of "experimental".
 
 ### Documentation
 - 17000 page: the scope warning and introduction now include V12R02B65D00 (charge and discharge tested 2026-12-04); it still said V12R02B60D00 only.
+
+### CI
+- The optional TestPyPI upload used a host that doesn't exist (`upload.test.pypi.org`) and failed on every release; it now uses `https://test.pypi.org/legacy/`.
 
 ## [0.16.0b2] - 2026-12-04
 
