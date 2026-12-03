@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.16.0b3] - 2026-12-04
+## [0.16.0] - 2026-12-04
 
-> **Beta (pre-release).** `pip install franklinwh-modbus` stays on 0.15.0; install this one with `pip install --pre franklinwh-modbus` or `==0.16.0b3`. Wording and docs only since 0.16.0b2; no code-path changes. No breaking changes.
+> **No breaking changes.** Everything from 0.16.0b1 and 0.16.0b2 (below), plus the changes in this section. Bridges and other consumers need their own pin move to `franklinwh-modbus==0.16.0`.
+>
+> - **New: battery dispatch through registers 17022–17027** (`backend='17000'`, opt-in; Model 704 stays the default). Charge and discharge work on V12R02B60D00 and V12R02B65D00, tested on one site. FranklinWH does not document these registers.
+> - **New: the `franklinwh-modbus` command**, with `--json`, `--no-banner` and `--version`.
+> - **Fixes:** stopping a virtual mode releases control again (#71); a failed reconnect no longer leaves the controller half-working (#89); 17000 release and SoC checks (#159).
+> - **Register data:** 15018–15021 named; 17065 is the active reserve; first V12R02B65D00 firmware data.
 
 ### Changed
 - **17000 battery dispatch is no longer labelled experimental.** Charge and discharge work on V12R02B60D00 and V12R02B65D00 (one site); the docs and log messages now say what was tested and still say FranklinWH does not document these registers. The doc page is now `BATTERY_DISPATCH_17000.md`. `backend='17000'` is still opt-in; Model 704 stays the default. The command result reads "Command Sent (17000): ...".
