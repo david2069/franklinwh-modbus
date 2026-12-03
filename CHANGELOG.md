@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### CLI (#166)
 - **New: the `franklinwh-modbus` command.** `pip install franklinwh-modbus` now installs the CLI. Its code moved from `tools/franklinwh_cli.py` to `franklinwh_modbus.cli`; `python tools/franklinwh_cli.py` (from the repository root) still works and runs the same code.
+- **New: `-V` / `--version`** prints the installed version.
+- **Help text:** `--mode`, `--test-extension-write` and `--check-span` are labelled experimental (tested firmware does not act on writes to 15507–15509); examples use documentation addresses (192.0.2.x).
 - **New: `--json`** for `--status`, `--healthcheck` and `--check-alarms`: one JSON document on stdout and nothing else. Logs, including the licence notice, go to stderr. Exit code 1 if the aGate can't be reached, the health check fails, an alarm is active, or the status reads fail.
 - **New: `--no-banner`** leaves out the licence/disclaimer notice for that run. The library still logs it once per process by default.
 - `--monitor`: a failed connection now prints "Connection failed: could not connect to …" instead of being hidden by quiet mode.
