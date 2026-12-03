@@ -1724,7 +1724,7 @@
     },
     "ext_15018": {
       "point": "Extension register 15018 (uint16 raw)",
-      "description": "Candidate (inferred, not measured): M702 WChaRteMaxRtg (5000 on V12); 65535 on V10.",
+      "description": "Max charge rate, W: equals M702 WChaRteMaxRtg (5000) on every V12 read; 65535 (not implemented) on V10.",
       "our_assessment": {
         "value": "undocumented",
         "basis": "Not documented publicly by FranklinWH; one site's readings."
@@ -1732,7 +1732,7 @@
       "vendor_position": {
         "value": "unknown"
       },
-      "mapped": false,
+      "mapped": true,
       "observations": [
         {
           "firmware": "V10R01B04D00",
@@ -1770,12 +1770,12 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named WChaRteMaxRtg in EXTENSION_REGISTRY; not read by the library."
       }
     },
     "ext_15019": {
       "point": "Extension register 15019 (uint16 raw)",
-      "description": "Candidate (inferred, not measured): M702 WDisChaRteMaxRtg (5000 on V12); 65535 on V10.",
+      "description": "Max discharge rate, W: equals M702 WDisChaRteMaxRtg (5000) on every V12 read; 65535 (not implemented) on V10.",
       "our_assessment": {
         "value": "undocumented",
         "basis": "Not documented publicly by FranklinWH; one site's readings."
@@ -1783,7 +1783,7 @@
       "vendor_position": {
         "value": "unknown"
       },
-      "mapped": false,
+      "mapped": true,
       "observations": [
         {
           "firmware": "V10R01B04D00",
@@ -1821,12 +1821,12 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named WDisChaRteMaxRtg in EXTENSION_REGISTRY; not read by the library."
       }
     },
     "ext_15020": {
       "point": "Extension register 15020 (uint16 raw)",
-      "description": "Candidate (inferred, not measured): M713 WHRtg (13600 on every read).",
+      "description": "Battery energy rating, Wh: equals M713 WHRtg (13600) on every read.",
       "our_assessment": {
         "value": "undocumented",
         "basis": "Not documented publicly by FranklinWH; one site's readings."
@@ -1834,7 +1834,7 @@
       "vendor_position": {
         "value": "unknown"
       },
-      "mapped": false,
+      "mapped": true,
       "observations": [
         {
           "firmware": "V10R01B04D00",
@@ -1872,12 +1872,12 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named WHRtg in EXTENSION_REGISTRY; not read by the library."
       }
     },
     "ext_15021": {
       "point": "Extension register 15021 (uint16 raw)",
-      "description": "Meaning unknown: 1 on every read.",
+      "description": "Likely the number of aPowers: 1 on every read, on a site with one aPower (13600 Wh = one aPower). Not proven: needs a site with more than one aPower.",
       "our_assessment": {
         "value": "undocumented",
         "basis": "Not documented publicly by FranklinWH; one site's readings."
@@ -1885,7 +1885,7 @@
       "vendor_position": {
         "value": "unknown"
       },
-      "mapped": false,
+      "mapped": true,
       "observations": [
         {
           "firmware": "V10R01B04D00",
@@ -1923,7 +1923,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named APowerCount in EXTENSION_REGISTRY (status inferred); not read by the library."
       }
     },
     "ext_15022": {

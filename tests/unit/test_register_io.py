@@ -236,5 +236,5 @@ def test_registry_is_published_and_read_only():
         assert reg['access'] == 'R', addr
         assert reg['quirk'] in quirks, addr
         assert quirks[reg['quirk']]['mapped'] is True, addr
-        assert reg['status'] == 'measured', addr
+        assert reg['status'] in ('measured', 'inferred'), addr
     json.dumps(EXTENSION_REGISTRY)  # plain data

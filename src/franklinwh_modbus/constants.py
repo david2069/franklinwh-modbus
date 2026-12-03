@@ -342,7 +342,8 @@ PICS_ENUMS = {
 # docs/FRANKLINWH_MODBUS_EXTENSIONS.md and a firmware_quirks.json entry
 # ('quirk'). access is 'R' for all of them: FranklinWH documents none as
 # writable, and writes to 15507-15509 are ACKed and discarded (#107).
-# status is 'measured' when that quirks entry has mapped: true (#134).
+# status is 'measured' when that quirks entry has mapped: true (#134), or
+# 'inferred' when the value is measured but its meaning is not proven.
 # Names without a FranklinWH name (15503-15505, 16000, 16001) are ours.
 EXTENSION_REGISTRY = {
     15500: {"name": "PVUse", "type": "uint16", "sf": 0, "access": "R",
@@ -376,6 +377,16 @@ EXTENSION_REGISTRY = {
             "status": "measured", "quirk": "ext_15508_self_reserve"},
     15509: {"name": "TouReserve", "type": "uint16", "sf": 0, "units": "%", "access": "R",
             "status": "measured", "quirk": "ext_15509_tou_reserve"},
+    # 15018-15021: names are ours. 15018-15020 equal SunSpec ratings on every
+    # read; 15021 is inferred (one-aPower site).
+    15018: {"name": "WChaRteMaxRtg", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15018"},
+    15019: {"name": "WDisChaRteMaxRtg", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15019"},
+    15020: {"name": "WHRtg", "type": "uint16", "sf": 0, "units": "Wh", "access": "R",
+            "status": "measured", "quirk": "ext_15020"},
+    15021: {"name": "APowerCount", "type": "uint16", "sf": 0, "access": "R",
+            "status": "inferred", "quirk": "ext_15021"},
     15510: {"name": "PVOutputWh", "type": "uint32", "sf": 0, "units": "Wh", "access": "R",
             "status": "measured", "quirk": "ext_15510_15513_pv_energy"},
     15512: {"name": "proxOutputWh", "type": "uint32", "sf": 0, "units": "Wh", "access": "R",

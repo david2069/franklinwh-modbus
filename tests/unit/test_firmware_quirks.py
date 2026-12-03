@@ -74,10 +74,12 @@ def test_extension_registers_each_have_an_entry():
     measured = {15003, 15011, 15013, 15025, 15029, 15030, 15033, 15034, 15035}
     # 2026-11-17 run (#132)
     measured_later = {15022: '2026-11-17'}
+    # equal to SunSpec ratings on every read; named in EXTENSION_REGISTRY
+    named = {15018, 15019, 15020, 15021}
     for a in range(15000, 15044):
         bid = own.get(a, f'ext_{a}')
         assert bid in b, a
-        assert b[bid]['mapped'] is (a in measured or a in measured_later), a
+        assert b[bid]['mapped'] is (a in measured or a in measured_later or a in named), a
         if a in measured or a in measured_later:
             date = measured_later.get(a, '2026-11-03')
             assert any(o.get('date') == date and o['status'] == 'measured'
