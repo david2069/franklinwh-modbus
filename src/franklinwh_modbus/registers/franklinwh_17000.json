@@ -1,7 +1,7 @@
 {
   "id": "franklinwh_17000",
   "label": "FranklinWH aGate 17000-17099 registers",
-  "desc": "Registers 17000-17099 on the FranklinWH aGate. FranklinWH does not document them. Everything here was measured on one site (one aPower, firmware V12R02B60D00) and is experimental. FC3 holding registers, unit 1, PDU addresses (base 0). Names are ours, in SunSpec style (#157).",
+  "desc": "Registers 17000-17099 on the FranklinWH aGate. FranklinWH does not document them. Everything here was measured on one site (one aPower, firmware V12R02B60D00, with a few checks on V12R02B65D00) and is experimental. FC3 holding registers, unit 1, PDU addresses (base 0). Names are ours, in SunSpec style (#157).",
   "status_values": {
     "TESTED": "Written on one site and the effect observed.",
     "CONFIRMED": "Matches a SunSpec point in all 3 correlation states.",
@@ -14,7 +14,8 @@
     "O": "Read of 17000-17065, 2026-11-17.",
     "C": "Read-only correlation runs, 2026-11-17/18: 54 samples in 3 states, compared with the SunSpec models.",
     "W": "Write tests, 2026-11-25.",
-    "Z": "Scans since October showing 0."
+    "Z": "Scans since October showing 0.",
+    "L": "Live dispatch tests, 2026-12-03 (#157, #159)."
   },
   "control": {
     "start": [
@@ -32,10 +33,14 @@
       "DispSoC = 200"
     ],
     "notes": [
-      "While active, extension 15016 reads 6.",
-      "V12R02B60D00 refuses M704 charge (exception 3); this block is the only working charge path found.",
+      "While active, extension 15016 reads 6, and the FranklinWH app shows VPP Mode.",
+      "V12R02B60D00 and V12R02B65D00 refuse M704 charge (exception 3); this block is the only working charge path found.",
       "An active M704 WSet took priority over a 17000 standby (October).",
-      "Not tested: charge above 1000 W, grid charge without PV, timeout expiry, two clients writing, more than one aPower."
+      "Charge tested at 1000-5000 W from the grid with no PV; power held within a few W of DispW.",
+      "At the target SoC the battery stops and stays in standby (about -30 W) while DispEna is still 1.",
+      "Timeout expiry clears DispEna only; DispMod, DispW, DispTmOut and DispSoC keep their values, so a release writes all of them.",
+      "V12R02B65D00: one 3000 W charge ended in an aGate reboot about 75 s in; the cause is not established (the aGate also went offline earlier that day with no dispatch).",
+      "Not tested: two clients writing, more than one aPower."
     ]
   },
   "points": [
@@ -392,17 +397,19 @@
       "size": 1,
       "name": "DispEna",
       "label": "Dispatch enable",
-      "desc": "0 disabled (the value seen at rest), 1 enabled. Written last when starting, first when releasing.",
+      "desc": "0 disabled (the value seen at rest), 1 enabled. Written last when starting, first when releasing. Timeout expiry sets it to 0.",
       "type": "enum16",
       "units": null,
       "sf": null,
       "access": "RW",
       "status": "TESTED",
       "evidence": [
-        "W"
+        "W",
+        "L"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ],
       "symbols": {
         "0": "DISABLED",
@@ -421,10 +428,12 @@
       "access": "RW",
       "status": "TESTED",
       "evidence": [
-        "W"
+        "W",
+        "L"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ],
       "symbols": {
         "0": "NOT_SET",
@@ -438,17 +447,19 @@
       "size": 1,
       "name": "DispW",
       "label": "Dispatch power",
-      "desc": "Power magnitude; direction comes from DispMod. 0 at rest. Tested 1000 W charge, 5000 W discharge.",
+      "desc": "Power magnitude; direction comes from DispMod. 0 at rest. Tested 1000-5000 W charge, 5000 W discharge.",
       "type": "uint16",
       "units": "W",
       "sf": null,
       "access": "RW",
       "status": "TESTED",
       "evidence": [
-        "W"
+        "W",
+        "L"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ]
     },
     {
@@ -456,14 +467,15 @@
       "size": 2,
       "name": "DispTmOut",
       "label": "Dispatch timeout",
-      "desc": "Seconds. 0xFFFFFFFF at rest, assumed to mean no timeout. Written and read back; expiry not tested.",
+      "desc": "Seconds. 0xFFFFFFFF at rest, assumed to mean no timeout. On expiry DispEna goes to 0 (90 s tested); this register keeps the value written and does not count down.",
       "type": "uint32",
       "units": "s",
       "sf": null,
       "access": "RW",
-      "status": "GUESS",
+      "status": "TESTED",
       "evidence": [
-        "W"
+        "W",
+        "L"
       ],
       "firmware": [
         "V12R02B60D00"
@@ -474,17 +486,19 @@
       "size": 1,
       "name": "DispSoC",
       "label": "Dispatch target SoC",
-      "desc": "Target SoC in 0.1 % (200 = 20.0 % at rest). The battery stopped at the target in both directions (2 runs).",
+      "desc": "Target SoC in 0.1 % (200 = 20.0 % at rest). The battery stopped at the target in both directions (6 runs).",
       "type": "uint16",
       "units": "%",
       "sf": -1,
       "access": "RW",
       "status": "TESTED",
       "evidence": [
-        "W"
+        "W",
+        "L"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ]
     },
     {
