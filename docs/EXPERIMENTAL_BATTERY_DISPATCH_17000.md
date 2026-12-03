@@ -5,7 +5,7 @@
 
 ## Why it exists
 
-On V12R02B60D00 the aGate refuses every SunSpec Model 704 **charge** command (exception 3, #92). On that firmware, registers 17022–17027 are the only charge path found so far: in tests they charged at 1000 W and discharged at 5000 W, and the battery stopped at the target SoC both ways.
+On V12R02B60D00 the aGate refuses every SunSpec Model 704 **charge** command (exception 3, #92). On that firmware, registers 17022–17027 are the only charge path found so far: in tests they charged at 1000–5000 W (from the grid too, with no PV) and discharged at 5000 W, and the battery stopped at the target SoC every time.
 
 ## How to use it
 
@@ -28,16 +28,17 @@ ctrl.send_command(BatteryCommand(power_watts=0), backend='17000')
 ```
 
 - **Watts only.** A percent command is refused, not converted.
-- **Target SoC.** Charge defaults to 99 %. Discharge defaults to the active reserve plus 5 %, and is refused (E007) when the reserve can't be read.
-- **Timeout.** A device timeout is always written: `duration_s`, or 600 s if you don't give one. Timeout expiry has **not** been tested on the device yet, so `duration_s` also starts the library's software timeout.
+- **Target SoC.** Charge defaults to 99 %. Discharge defaults to the active reserve plus 5 %, and is refused (E007) when the reserve can't be read. The target must be above the current SoC for a charge (E005) and below it for a discharge (E003); if the SoC can't be read the command is refused (E008). At the target the battery stops and stays in standby until you release.
+- **Timeout.** A device timeout is always written: `duration_s`, or 600 s if you don't give one. When it expires the aGate stops the dispatch. `duration_s` also starts the library's software timeout, as a second stop.
+- **Release.** 0 W or `reset_control_state()` puts all six registers back at rest, also after a device timeout (which clears only the enable).
 - **One backend at a time.** A 17000 command turns Model 704 control off first, and a Model 704 command turns 17000 dispatch off first.
 - **Read-back.** Every written value is read back. On a mismatch or a refused write the dispatch is released and the call returns `False`.
 
+While a dispatch is on, the FranklinWH app shows the aGate in **VPP Mode**.
+
 ## Not yet tested
 
-- Timeout expiry on the device.
-- Charge above 1000 W.
-- Grid charge with no PV.
+- Discharge with the checks added in #159.
 - More than one aPower, and other firmware.
 
 The register map, with our names, units and evidence for each register, ships in the package: `franklinwh_modbus.register_maps.load_register_map()`. Design and progress: #157.

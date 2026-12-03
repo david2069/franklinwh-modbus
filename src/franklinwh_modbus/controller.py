@@ -131,6 +131,7 @@ class FranklinWHController:
     DISP_W = 17024               # power magnitude, W
     DISP_TMOUT = 17025           # uint32 seconds (17025-17026); 0xFFFFFFFF at rest
     DISP_SOC = 17027             # target SoC, 0.1 %; 200 at rest
+    DISP_AT_REST = [0, 0, 0, 0xFFFF, 0xFFFF, 200]  # 17022-17027 with no dispatch
     DISP_MODES = {0: 'Not set', 1: 'Charge', 2: 'Discharge', 3: 'Standby'}
     DISP_BATTERY_STATES = {0: 'Standby', 1: 'Charging', 2: 'Discharging'}
     DISP_DEFAULT_TIMEOUT_S = 600  # device timeout when duration_s isn't given
@@ -2052,20 +2053,22 @@ class FranklinWHController:
             raise errors[0]
     
     def _release_17000_if_active(self) -> bool:
-        """Release 17000 dispatch if it is enabled (#157). True if it is not left enabled.
+        """Put 17022-17027 back at rest unless they already are (#157). True if they are.
         
+        The device timeout clears only 17022 and leaves the old command in
+        17023-17027 (measured, #159), so all six are checked, not just 17022.
         A Modbus exception on the read means the block isn't there (other
         firmware): nothing to release. Other read errors are raised.
         """
         try:
-            ena = self.read_registers(self.DISP_ENA, 1)[0]
+            regs = self.read_registers(self.DISP_ENA, 6)
         except ModbusExceptionError:
             return True
-        if ena == 0:
+        if regs == self.DISP_AT_REST:
             return True
-        logger.info("Releasing 17000 dispatch (17022 = 0) [#157 experimental]")
+        logger.info(f"Releasing 17000 dispatch: 17022-17027 = {regs} -> at rest [#157 experimental]")
         self._write_17000_release()
-        return self.read_registers(self.DISP_ENA, 1)[0] == 0
+        return self.read_registers(self.DISP_ENA, 6) == self.DISP_AT_REST
     
     def _send_command_17000(self, command: BatteryCommand, duration_s: Optional[int],
                             dry_run: bool, target_soc: Optional[float]) -> Tuple[bool, str]:
@@ -2081,9 +2084,11 @@ class FranklinWHController:
         - Write order: timeout, target SoC, power, mode, then enable. Every
           value is read back; on a mismatch or a refused write the block is
           released.
+        - The target SoC must be beyond the current SoC (E003/E005); the
+          SoC is read first and the command refused if it can't be (E008).
         - A device timeout is always set: duration_s, or
-          DISP_DEFAULT_TIMEOUT_S, capped at DISP_MAX_TIMEOUT_S. Expiry is not
-          yet tested on the device, so duration_s also starts the software
+          DISP_DEFAULT_TIMEOUT_S, capped at DISP_MAX_TIMEOUT_S. Expiry clears
+          17022 (measured, #159); duration_s also starts the software
           timeout, as on the M704 path.
         """
         if command.mode == ControlMode.W_MAX_PCT:
@@ -2113,7 +2118,12 @@ class FranklinWHController:
                     return False, ("E007: Reserve level unknown (aGate mode not read or not recognised). "
                                    "Discharge refused.")
                 target_soc = min(reserve + self.SAFETY_MARGIN_PCT, self.ABSOLUTE_MAX_SOC)
-        ok, msg, _ = self.validate_target_soc(target_soc, op)
+        # The target must be on the far side of the current SoC (#159): the
+        # aGate accepts a discharge target above SoC, so check it here.
+        current_soc = self.read_battery_status().get('soc')
+        if current_soc is None:
+            return False, "E008: Current SoC unknown (battery status not read). Command refused."
+        ok, msg, _ = self.validate_soc_safety(target_soc, current_soc, op)
         if not ok:
             return False, msg
         

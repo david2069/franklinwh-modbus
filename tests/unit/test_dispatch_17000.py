@@ -30,7 +30,8 @@ def server(_server):
 @pytest.fixture
 def ctrl(server):
     c = _ctrl(server)
-    with patch('franklinwh_modbus.controller.time.sleep'):
+    with patch('franklinwh_modbus.controller.time.sleep'), \
+         patch.object(c, 'read_battery_status', return_value={'soc': 55.3}):
         yield c
     c.cancel_command_timer()
 
@@ -143,6 +144,37 @@ def test_release_if_active(ctrl, server):
     server.registers[17022] = 1
     assert ctrl._release_17000_if_active() is True
     assert server.writes == RELEASE
+
+
+def test_release_restores_stale_values_after_device_timeout(ctrl, server):
+    # Measured on V12R02B60D00 (#159): expiry clears 17022 only
+    server.registers.update({17022: 0, 17023: 1, 17024: 1500, 17025: 0, 17026: 90, 17027: 120})
+    assert ctrl._release_17000_if_active() is True
+    assert server.writes == RELEASE
+    assert all(server.registers[a] == v for a, v in AT_REST.items())
+    ok, msg = _send(ctrl, 0)  # 0 W goes through the same check
+    assert ok and server.writes == RELEASE  # already at rest: nothing more written
+
+
+def test_discharge_target_above_current_soc_refused(ctrl, server):
+    # Live test 2026-12-03 (#159): SoC 5.5 %, default target 13 % was written
+    with patch.object(ctrl, 'read_battery_status', return_value={'soc': 5.5}):
+        ok, msg = _send(ctrl, -2000)
+    assert not ok and msg.startswith('E003')
+    assert server.writes == []
+
+
+def test_charge_target_below_current_soc_refused(ctrl, server):
+    ok, msg = _send(ctrl, 1000, target_soc=50)
+    assert not ok and msg.startswith('E005')
+    assert server.writes == []
+
+
+def test_unknown_soc_refused(ctrl, server):
+    with patch.object(ctrl, 'read_battery_status', return_value={}):
+        ok, msg = _send(ctrl, 1000, target_soc=95)
+    assert not ok and msg.startswith('E008')
+    assert server.writes == []
 
 
 def test_release_when_block_absent(ctrl, server):
