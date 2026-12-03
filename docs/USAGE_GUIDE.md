@@ -84,7 +84,7 @@ This replaces the normal mode display (Self-Consumption, Time-of-Use, or Emergen
 
 **Via CLI:**
 ```bash
-python3 franklinwh_cli.py -i YOUR_AGATE_IP --stop
+franklinwh-modbus -i YOUR_AGATE_IP --stop
 ```
 
 **Via library:**
@@ -96,7 +96,7 @@ ctrl.disconnect()             # Close Modbus TCP connection
 **After failure or crash:**
 ```bash
 # Reconnect and force release
-python3 franklinwh_cli.py -i YOUR_AGATE_IP --stop --reset-on-start
+franklinwh-modbus -i YOUR_AGATE_IP --stop --reset-on-start
 ```
 
 If `--stop` fails (e.g. network unreachable), the aGate will automatically revert to its previous mode after the keep-alive timeout.
@@ -105,29 +105,50 @@ If `--stop` fails (e.g. network unreachable), the aGate will automatically rever
 
 ## Installation & Setup
 
-### Install as Package (Recommended)
+Python 3.10 or later.
+
+### From PyPI (Recommended)
 
 ```bash
-git clone git@github.com:david2069/franklinwh-modbus.git
-cd franklinwh-modbus
 python3 -m venv venv && source venv/bin/activate
 
-# Core library + dev tools
-pip install -e ".[dev]"
+pip install franklinwh-modbus              # library + the franklinwh-modbus command
+pip install "franklinwh-modbus[monitor]"   # adds the --monitor dashboard (rich)
+pip install --pre franklinwh-modbus        # the latest beta, if there is one
 
-# With TUI monitor support
-pip install -e ".[dev,monitor]"
+franklinwh-modbus -i YOUR_AGATE_IP --status
 ```
 
-### For External Projects (e.g. FranklinWH Energy Manager)
+The CLI is installed as the **`franklinwh-modbus`** command. Every example below uses it.
+
+### From a Source Checkout
 
 ```bash
-# Path dependency during development
-pip install -e /path/to/franklinwh-modbus
+git clone https://github.com/david2069/franklinwh-modbus.git
+cd franklinwh-modbus
+python3 -m venv venv && source venv/bin/activate
+pip install -e ".[dev,monitor]"
 
-# Or when published to PyPi (future)
-pip install franklinwh-modbus
+franklinwh-modbus -i YOUR_AGATE_IP --status
+# or, without installing, from the repository root:
+python tools/franklinwh_cli.py -i YOUR_AGATE_IP --status
 ```
+
+`tools/franklinwh_cli.py` must be run from the repository root (`python tools/franklinwh_cli.py`); it is not on your `PATH`.
+
+### Output for Scripts
+
+```bash
+# One JSON document on stdout, nothing else; logs go to stderr
+franklinwh-modbus -i YOUR_AGATE_IP --status --json | jq .battery.soc
+franklinwh-modbus -i YOUR_AGATE_IP --healthcheck --json
+franklinwh-modbus -i YOUR_AGATE_IP --check-alarms --json
+
+# Leave out the licence/disclaimer notice for this run
+franklinwh-modbus -i YOUR_AGATE_IP --status --no-banner
+```
+
+`--json` works with `--status`, `--healthcheck` and `--check-alarms`. The exit code is non-zero when the device can't be reached, a health check fails, or an alarm is active.
 
 ### Import Patterns
 
@@ -139,7 +160,7 @@ from franklinwh_modbus import BatteryCommand, ControlMode, HealthStatus
 # For CLI/scripts with signal handling
 from franklinwh_modbus import run_with_signal_handling
 
-# Optional monitor import (requires 'pip install franklinwh[monitor]')
+# Optional monitor import (requires 'pip install "franklinwh-modbus[monitor]"')
 try:
     from franklinwh_modbus import CLIMonitor, MonitorConfig
 except ImportError:
@@ -178,7 +199,7 @@ ctrl.connect()
 
 | Aspect | Standalone | Library v0.9.0 |
 |--------|------------|----------------|
-| Install | `sys.path` hack | `pip install -e .` |
+| Install | `sys.path` hack | `pip install franklinwh-modbus` |
 | Import | `franklinwh_control_standalone` | `franklinwh` |
 | Signal handling | In library (breaks consumers) | Opt-in via `run_with_signal_handling()` |
 | Package | Single script | Proper package with `__init__.py` |
@@ -191,83 +212,83 @@ ctrl.connect()
 
 ```bash
 # View system status
-python franklinwh_cli.py -i YOUR_AGATE_IP --status
+franklinwh-modbus -i YOUR_AGATE_IP --status
 
 # Health check
-python franklinwh_cli.py -i YOUR_AGATE_IP --healthcheck
+franklinwh-modbus -i YOUR_AGATE_IP --healthcheck
 
 # Check alarms (detailed)
-python franklinwh_cli.py -i YOUR_AGATE_IP --check-alarms
+franklinwh-modbus -i YOUR_AGATE_IP --check-alarms
 
 # Clear alarms
-python franklinwh_cli.py -i YOUR_AGATE_IP --clear-alarms
+franklinwh-modbus -i YOUR_AGATE_IP --clear-alarms
 ```
 
 ### Battery Control
 
 ```bash
 # Charge at 3000W for 1 hour
-python franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --duration 3600
+franklinwh-modbus -i YOUR_AGATE_IP --charge 3000 --duration 3600
 
 # Discharge at 2000W for 30 minutes
-python franklinwh_cli.py -i YOUR_AGATE_IP --discharge 2000 --duration 1800
+franklinwh-modbus -i YOUR_AGATE_IP --discharge 2000 --duration 1800
 
 # Maximum charge (uses rated power from nameplate)
-python franklinwh_cli.py -i YOUR_AGATE_IP --max-charge --duration 3600
+franklinwh-modbus -i YOUR_AGATE_IP --max-charge --duration 3600
 
 # Maximum discharge
-python franklinwh_cli.py -i YOUR_AGATE_IP --max-discharge --duration 3600
+franklinwh-modbus -i YOUR_AGATE_IP --max-discharge --duration 3600
 
 # Standby (0W)
-python franklinwh_cli.py -i YOUR_AGATE_IP --standby
+franklinwh-modbus -i YOUR_AGATE_IP --standby
 
 # Release control to cloud
-python franklinwh_cli.py -i YOUR_AGATE_IP --stop
+franklinwh-modbus -i YOUR_AGATE_IP --stop
 ```
 
 ### Virtual Modes
 
 ```bash
 # Self-consumption mode
-python franklinwh_cli.py -i YOUR_AGATE_IP --mode self_consumption --target-soc 90
+franklinwh-modbus -i YOUR_AGATE_IP --mode self_consumption --target-soc 90
 
 # Emergency backup
-python franklinwh_cli.py -i YOUR_AGATE_IP --mode emergency_backup --target-soc 95
+franklinwh-modbus -i YOUR_AGATE_IP --mode emergency_backup --target-soc 95
 
 # Peak shaving
-python franklinwh_cli.py -i YOUR_AGATE_IP --mode peak_shave --threshold 2000
+franklinwh-modbus -i YOUR_AGATE_IP --mode peak_shave --threshold 2000
 
 # Manual mode with power
-python franklinwh_cli.py -i YOUR_AGATE_IP --mode manual --charge 3000
+franklinwh-modbus -i YOUR_AGATE_IP --mode manual --charge 3000
 ```
 
 ### Safety Limits & Conflict Detection
 
 ```bash
 # Charge with max SoC limit (exit when reached)
-python franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --max-charge-soc 95
+franklinwh-modbus -i YOUR_AGATE_IP --charge 3000 --max-charge-soc 95
 
 # Discharge with min SoC limit (exit when reached)
-python franklinwh_cli.py -i YOUR_AGATE_IP --discharge 3000 --min-discharge-soc 20
+franklinwh-modbus -i YOUR_AGATE_IP --discharge 3000 --min-discharge-soc 20
 
 # Force operation despite limits
-python franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --force
+franklinwh-modbus -i YOUR_AGATE_IP --charge 3000 --force
 
 # Skip conflict detection (advanced users only)
-python franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --assume-clean-state
+franklinwh-modbus -i YOUR_AGATE_IP --charge 3000 --assume-clean-state
 ```
 
 ### Auto-Revert Timer (Safety)
 
 ```bash
 # Charge for 1 hour, then automatically release control
-python franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --revert 3600
+franklinwh-modbus -i YOUR_AGATE_IP --charge 3000 --revert 3600
 
 # Discharge for 30 minutes, then auto-revert
-python franklinwh_cli.py -i YOUR_AGATE_IP --discharge 3000 --revert 1800
+franklinwh-modbus -i YOUR_AGATE_IP --discharge 3000 --revert 1800
 
 # Self-consumption mode with safety timeout
-python franklinwh_cli.py -i YOUR_AGATE_IP --mode self_consumption --target-soc 90 --revert 7200
+franklinwh-modbus -i YOUR_AGATE_IP --mode self_consumption --target-soc 90 --revert 7200
 ```
 
 ### Target SoC Auto-Stop
@@ -276,13 +297,13 @@ Charge or discharge until a specific SoC is reached, then automatically stop:
 
 ```bash
 # Charge until 95% SoC, then stop
-python franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --target-soc-auto 95
+franklinwh-modbus -i YOUR_AGATE_IP --charge 3000 --target-soc-auto 95
 
 # Discharge until 30% SoC, then stop
-python franklinwh_cli.py -i YOUR_AGATE_IP --discharge 3000 --target-soc-auto 30
+franklinwh-modbus -i YOUR_AGATE_IP --discharge 3000 --target-soc-auto 30
 
 # Combined with duration (whichever comes first)
-python franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --target-soc-auto 95 --duration 3600
+franklinwh-modbus -i YOUR_AGATE_IP --charge 3000 --target-soc-auto 95 --duration 3600
 ```
 
 **How it works:**
@@ -904,7 +925,7 @@ from franklinwh_modbus import FranklinWHController
 
 **Fix:** Increase timeout:
 ```bash
-python franklinwh_cli.py -i YOUR_AGATE_IP -t 10 --status
+franklinwh-modbus -i YOUR_AGATE_IP -t 10 --status
 ```
 
 ### Control Conflicts with Cloud API
@@ -924,7 +945,3 @@ python franklinwh_cli.py -i YOUR_AGATE_IP -t 10 --status
 - **Safety Rules:** See [docs/SAFETY_CONTROLS.md](docs/SAFETY_CONTROLS.md)
 - **SunSpec Quirks:** See [docs/FRANKLINWH_SUNSPEC_QUIRKS.md](docs/FRANKLINWH_SUNSPEC_QUIRKS.md)
 - **Changelog:** See [CHANGELOG.md](CHANGELOG.md)
-
----
-
-*Version 0.9.0 — Last Updated: 2026-03-07*

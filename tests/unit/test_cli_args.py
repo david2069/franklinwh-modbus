@@ -144,7 +144,7 @@ class TestCLIArgumentParsing:
 class TestChargeComboOneShot:
     """Test charge combos that should be one-shot persist (no continuous loop)."""
 
-    @patch('tools.franklinwh_cli.FranklinWHController')
+    @patch('franklinwh_modbus.cli.FranklinWHController')
     def test_c1_charge_oneshot(self, MockCtrl):
         """C1: --charge 500 → one-shot persist, no reset."""
         ctrl = create_mock_controller()
@@ -159,7 +159,7 @@ class TestChargeComboOneShot:
         assert args.power is None  # --charge sets it later
         assert not args.loop
 
-    @patch('tools.franklinwh_cli.FranklinWHController')
+    @patch('franklinwh_modbus.cli.FranklinWHController')
     def test_c3_max_charge_oneshot(self, MockCtrl):
         """C3: --max-charge → one-shot at rated max, persist."""
         from tools.franklinwh_cli import create_parser
