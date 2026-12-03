@@ -1,7 +1,7 @@
 {
   "id": "franklinwh_17000",
   "label": "FranklinWH aGate 17000-17099 registers",
-  "desc": "Registers 17000-17099 on the FranklinWH aGate. FranklinWH does not document them. Everything here was measured on one site (one aPower, firmware V12R02B60D00, with a few checks on V12R02B65D00) and is experimental. FC3 holding registers, unit 1, PDU addresses (base 0). Names are ours, in SunSpec style (#157).",
+  "desc": "Registers 17000-17099 on the FranklinWH aGate. FranklinWH does not document them. Everything here was measured on one site (one aPower, firmware V12R02B60D00, charge and discharge also tested on V12R02B65D00) and is experimental. FC3 holding registers, unit 1, PDU addresses (base 0). Names are ours, in SunSpec style (#157).",
   "status_values": {
     "TESTED": "Written on one site and the effect observed.",
     "CONFIRMED": "Matches a SunSpec point in all 3 correlation states.",
@@ -34,12 +34,12 @@
     ],
     "notes": [
       "While active, extension 15016 reads 6, and the FranklinWH app shows VPP Mode.",
-      "V12R02B60D00 and V12R02B65D00 refuse M704 charge (exception 3); this block is the only working charge path found.",
+      "V12R02B60D00 and V12R02B65D00 refuse M704 charge (exception 3), and V12R02B65D00 refuses M704 discharge too (owner report); this block is the only working dispatch path found there.",
       "An active M704 WSet took priority over a 17000 standby (October).",
       "Charge tested at 1000-5000 W from the grid with no PV; power held within a few W of DispW.",
       "At the target SoC the battery stops and stays in standby (about -30 W) while DispEna is still 1.",
       "Timeout expiry clears DispEna only; DispMod, DispW, DispTmOut and DispSoC keep their values, so a release writes all of them.",
-      "V12R02B65D00: one 3000 W charge ended in an aGate reboot about 75 s in; the cause is not established (the aGate also went offline earlier that day with no dispatch).",
+      "V12R02B65D00: one 3000 W charge on 2026-12-03 ended in an aGate reboot about 75 s in; the cause is not established. The aGate dropped out several more times that evening with no Modbus activity, while on 4G. Retest 2026-12-04 (on WiFi, grid charging allowed in the app): charge 1000 W and 3000 W and discharge 2000 W each held within a few W of DispW and released to rest, with no reboot.",
       "V12R02B65D00: at the first read after that reboot DispEna-DispSoC still held the charge ([1, 1, 3000, 0, 600, 570]) with battery power 0 W and the aPower offline. One read; released straight after, so whether a dispatch resumes after a reboot is unknown.",
       "Not tested: two clients writing, more than one aPower."
     ]
@@ -237,7 +237,8 @@
         "C"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ]
     },
     {
@@ -311,7 +312,8 @@
         "C"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ],
       "symbols": {
         "0": "STANDBY",
@@ -481,7 +483,8 @@
         "L"
       ],
       "firmware": [
-        "V12R02B60D00"
+        "V12R02B60D00",
+        "V12R02B65D00"
       ]
     },
     {

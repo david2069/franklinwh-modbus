@@ -125,7 +125,7 @@ class FranklinWHController:
     EB_RESERVE_PCT = 100         # Emergency Backup holds the battery full (16001 = 100 measured; #90)
     
     # Battery dispatch block 17022-17027 (#157). Not documented by FranklinWH;
-    # measured on V12R02B60D00 only. Experimental: used only with backend='17000'.
+    # measured on V12R02B60D00 and V12R02B65D00. Experimental: used only with backend='17000'.
     DISP_ENA = 17022             # 0 disabled, 1 enabled
     DISP_MOD = 17023             # 1 charge, 2 discharge
     DISP_W = 17024               # power magnitude, W
@@ -1919,8 +1919,8 @@ class FranklinWHController:
             dry_run: If True, report what would happen without writing
             backend: 'sunspec' (default): Model 704. '17000': EXPERIMENTAL
                 battery dispatch through registers 17022-17027, which
-                FranklinWH does not document; measured on V12R02B60D00
-                only, where M704 refuses charge (#92, #157). See
+                FranklinWH does not document; measured on V12R02B60D00 and
+                V12R02B65D00, where M704 refuses charge (#92, #157). See
                 _send_command_17000().
             target_soc: backend='17000' only: SoC (%) at which the battery
                 stops. Default: ABSOLUTE_MAX_SOC for charge; the effective
@@ -2095,7 +2095,7 @@ class FranklinWHController:
             return False, "backend='17000' takes watts (mode WATTS); a percent command is not converted"
         if not self._disp17000_warned:
             logger.warning("Battery dispatch through registers 17022-17027 is EXPERIMENTAL: "
-                           "FranklinWH does not document them; measured on V12R02B60D00 only (#157)")
+                           "FranklinWH does not document them; measured on V12R02B60D00 and V12R02B65D00, one site (#157)")
             self._disp17000_warned = True
         
         watts = self._validate_power(command.power_watts)
@@ -2188,7 +2188,7 @@ class FranklinWHController:
         """EXPERIMENTAL: read the 17000 dispatch block and battery state (#157).
         
         Registers 17010-17014 and 17022-17027, which FranklinWH does not
-        document (measured on V12R02B60D00). battery_power_w uses the device
+        document (measured on V12R02B60D00 and V12R02B65D00). battery_power_w uses the device
         sign, as read_battery_status() does: positive = discharging.
         Returns {} on failure.
         """

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0b2] - 2026-12-04
+
+> **Beta (pre-release).** `pip install franklinwh-modbus` stays on 0.15.0; install this one with `pip install --pre franklinwh-modbus` or `==0.16.0b2`. It includes everything listed under 0.16.0b1, which was tagged but never published. The 17000 dispatch is experimental: FranklinWH does not document these registers, and they were measured on one site. No breaking changes.
+
+### Tested on V12R02B65D00
+- **17000 dispatch retested on V12R02B65D00 (#157).** Charge at 1000 W and 3000 W and discharge at 2000 W each held within a few W of the setpoint and released to rest, with no aGate reboot. On this firmware Model 704 refuses charge and discharge, so 17000 is the only dispatch path found. The one reboot seen during a 17000 charge on 2026-12-03 is still unexplained; the aGate dropped out several more times that evening with no Modbus activity.
+
 ### Firmware data (V12R02B65D00)
 - `firmware_quirks.json`: first V12R02B65D00 observations. M704 charge refused (exception 3, measured); discharge refused too (owner report); 16001 active reserve 5 % in Self-Consumption and 13 % in Smart Energy Dispatch; M713 SoC is whole percent (new `m713_soc_resolution`).
 - `franklinwh_17000.json`: StorSoC seen on V12R02B65D00; one read after an aGate reboot showed the dispatch values kept (whether a dispatch resumes is unknown).
@@ -14,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### CLI (#166)
 - **New: the `franklinwh-modbus` command.** `pip install franklinwh-modbus` now installs the CLI. Its code moved from `tools/franklinwh_cli.py` to `franklinwh_modbus.cli`; `python tools/franklinwh_cli.py` (from the repository root) still works and runs the same code.
 - **New: `-V` / `--version`** prints the installed version.
-- **Help text:** `--mode`, `--test-extension-write` and `--check-span` are labelled experimental (tested firmware does not act on writes to 15507–15509); examples use documentation addresses (192.0.2.x).
+- **Help text:** `--mode`, `--self-reserve`, `--tou-reserve`, `--test-extension-write` and `--check-span` are labelled experimental (tested firmware does not act on writes to 15507–15509); examples use documentation addresses (192.0.2.x).
 - **New: `--json`** for `--status`, `--healthcheck` and `--check-alarms`: one JSON document on stdout and nothing else. Logs, including the licence notice, go to stderr. Exit code 1 if the aGate can't be reached, the health check fails, an alarm is active, or the status reads fail.
 - **New: `--no-banner`** leaves out the licence/disclaimer notice for that run. The library still logs it once per process by default.
 - `--monitor`: a failed connection now prints "Connection failed: could not connect to …" instead of being hidden by quiet mode.
