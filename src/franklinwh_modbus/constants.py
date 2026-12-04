@@ -342,8 +342,9 @@ PICS_ENUMS = {
 # docs/FRANKLINWH_MODBUS_EXTENSIONS.md and a firmware_quirks.json entry
 # ('quirk'). access is 'R' for all of them: FranklinWH documents none as
 # writable, and writes to 15507-15509 are ACKed and discarded (#107).
-# status is 'measured' when that quirks entry has mapped: true (#134), or
-# 'inferred' when the value is measured but its meaning is not proven.
+# status is 'measured' when that quirks entry has mapped: true (#134),
+# 'inferred' when the value is measured but its meaning is not proven, or
+# 'unknown' when the register is listed but its meaning is not known.
 # Names without a FranklinWH name (15503-15505, 16000, 16001) are ours.
 EXTENSION_REGISTRY = {
     15500: {"name": "PVUse", "type": "uint16", "sf": 0, "access": "R",
@@ -395,7 +396,48 @@ EXTENSION_REGISTRY = {
             "status": "measured", "quirk": "ext_16000_home_load_hires"},
     16001: {"name": "ActiveReserve", "type": "uint16", "sf": 0, "units": "%", "access": "R",
             "status": "measured", "quirk": "ext_16001_reserve"},
+    # 15000-15043 and 16002: names are ours, from the SunSpec point each one
+    # equals (#132). 'unknown' entries are listed so the sequencer can name
+    # them; their meaning is not known. The low word of each 32-bit pair
+    # (15007, 15015, 15030, 15034) is read with its high word.
+    15003: {"name": "PVOutPw", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15003"},
+    15011: {"name": "HomeLoad", "type": "uint16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15011"},
+    15013: {"name": "BatW", "type": "int16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15013_battery_power"},
+    15016: {"name": "OpStatus", "type": "uint16", "sf": 0,
+            "symbols": {1: "Start-up (inferred)", 2: "Normal", 3: "Off-grid (inferred)",
+                        6: "Dispatch (inferred)"},
+            "access": "R", "status": "inferred", "quirk": "ext_15016_status"},
+    15022: {"name": "InvW", "type": "int16", "sf": 0, "units": "W", "access": "R",
+            "status": "measured", "quirk": "ext_15022"},
+    15024: {"name": "Hz", "type": "uint16", "sf": -3, "units": "Hz", "access": "R",
+            "status": "inferred", "quirk": "ext_15024"},
+    15025: {"name": "LNV", "type": "uint16", "sf": -1, "units": "V", "access": "R",
+            "status": "measured", "quirk": "ext_15025"},
+    15029: {"name": "TotWhInj", "type": "uint32", "sf": 0, "units": "Wh", "access": "R",
+            "status": "measured", "quirk": "ext_15029"},
+    15033: {"name": "TotWhAbs", "type": "uint32", "sf": 0, "units": "Wh", "access": "R",
+            "status": "measured", "quirk": "ext_15033"},
+    15035: {"name": "SoCHighRes", "type": "uint16", "sf": -1, "units": "%", "access": "R",
+            "status": "measured", "quirk": "ext_15035_soc"},
+    15036: {"name": "SoH", "type": "uint16", "sf": -1, "units": "%", "access": "R",
+            "status": "inferred", "quirk": "ext_15036"},
+    15040: {"name": "PVPowerApp", "type": "int16", "sf": 0, "units": "W", "access": "R",
+            "status": "inferred", "quirk": "ext_15040"},
 }
+for _a in (15000, 15001, 15002, 15004, 15005, 15008, 15009, 15010, 15012, 15017,
+           15023, 15026, 15027, 15028, 15031, 15032, 15037, 15038, 15039, 15041,
+           15042, 15043):
+    EXTENSION_REGISTRY[_a] = {"name": f"Unknown{_a}", "type": "uint16", "sf": 0, "access": "R",
+                              "status": "unknown", "quirk": f"ext_{_a}"}
+for _a in (15006, 15014):
+    EXTENSION_REGISTRY[_a] = {"name": f"Unknown{_a}", "type": "int32", "sf": 0, "access": "R",
+                              "status": "unknown", "quirk": f"ext_{_a}"}
+EXTENSION_REGISTRY[16002] = {"name": "Unknown16002", "type": "uint16", "sf": 0, "access": "R",
+                             "status": "unknown", "quirk": "ext_16002_value"}
+del _a
 
 
 

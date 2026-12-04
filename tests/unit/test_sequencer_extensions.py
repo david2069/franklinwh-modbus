@@ -185,7 +185,16 @@ class TestSequencerExtensions:
             seq.execute_reads(["15507"])
             
             # Assert logger printed symbol description
-            mock_log.assert_called_once_with("  Read 15507: 3 (TOU)")
+            mock_log.assert_called_once_with("  Read 15507: 3 (TOU) [OnGridMode]")
+
+    def test_execute_reads_names_unknown_register(self, mock_device):
+        """An unknown register is read and shown with its placeholder name."""
+        seq = SunSpecSequencer(mock_device)
+        mock_response = struct.pack('>HHHBBB', 0, 0, 5, 2, 3, 2) + struct.pack('>H', 20)
+        mock_device.client.socket.recv.return_value = mock_response
+        with patch('franklinwh_modbus.sequencer.logger.info') as mock_log:
+            seq.execute_reads(["16002"])
+            mock_log.assert_called_once_with("  Read 16002: 20 [Unknown16002]")
 
 
 class TestSequencerRawReconnect:

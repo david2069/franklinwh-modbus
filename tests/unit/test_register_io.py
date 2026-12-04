@@ -235,6 +235,20 @@ def test_registry_is_published_and_read_only():
     for addr, reg in EXTENSION_REGISTRY.items():
         assert reg['access'] == 'R', addr
         assert reg['quirk'] in quirks, addr
-        assert quirks[reg['quirk']]['mapped'] is True, addr
-        assert reg['status'] in ('measured', 'inferred'), addr
+        assert reg['status'] in ('measured', 'inferred', 'unknown'), addr
+        if reg['status'] == 'measured':
+            assert quirks[reg['quirk']]['mapped'] is True, addr
+        if reg['status'] == 'unknown':
+            assert quirks[reg['quirk']]['mapped'] is False, addr
+            assert reg['name'] == f'Unknown{addr}', addr
     json.dumps(EXTENSION_REGISTRY)  # plain data
+
+
+def test_registry_lists_every_populated_extension_register():
+    # 15000-15043 (low words of 32-bit pairs are read with their high word) and 16000-16002
+    pair_low = {15007, 15015, 15030, 15034}
+    for a in list(range(15000, 15044)) + [16000, 16001, 16002]:
+        if a not in pair_low:
+            assert a in EXTENSION_REGISTRY, a
+    for a in pair_low:
+        assert EXTENSION_REGISTRY[a - 1]['type'] in ('int32', 'uint32'), a

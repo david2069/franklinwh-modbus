@@ -315,7 +315,7 @@ except ModbusIOError as e:            # no usable reply (after one reconnect and
 | `read_registers(addr, count, table='holding')` | FC03 (or FC04 with `table='input'`) on the shared connection. Splits reads over 125 registers. Returns raw uint16 values. Raises instead of returning `{}`, and doesn't change `consecutive_failures` or `last_error`. |
 | `read_register_ranges(ranges, gap=8)` | Reads several `(addr, count)` ranges in as few requests as possible: ranges up to `gap` registers apart share one request. Use `gap=0` where the registers between them may not exist (exception 2). |
 | `codec.decode(regs, type, word_order='big', sf=0, na=False)` / `codec.encode(...)` | int16, uint16, int32, uint32, float32. `na=True` turns SunSpec "not implemented" values into `None`. |
-| `EXTENSION_REGISTRY` | The extension registers this library publishes: name, type, scale, units, `access` (`'R'` for all) and `status`, with the `firmware_quirks.json` entry that holds the evidence. |
+| `EXTENSION_REGISTRY` | The extension registers this library publishes: name, type, scale, units, `access` (`'R'` for all) and `status` (`measured`, `inferred` or `unknown`), with the `firmware_quirks.json` entry that holds the evidence. |
 
 Prefer `read_native_mode()` and `read_solar_status()`, which already do this and handle failures. Use your own reads only for registers the library doesn't wrap.
 
