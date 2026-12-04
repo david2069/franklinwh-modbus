@@ -34,7 +34,7 @@ Besides the SunSpec models, the aGate's **Modbus TCP Server (aGate :502)** has *
 
 ### 15000–15043, register by register
 
-Raw uint16 values from one site (#132). V10R01B04D00: the undated scan in the [Extensions Manifest](FRANKLINWH_EXTENSIONS_MANIFEST.md). V12R02B60D00: the 2026-10-20 re-scan and an owner read on 2026-10-31 (15000–15039 only). **Candidates are inferred from equal or near values in the same capture, not measured meanings**; none is used by the library. Each register has an entry in `firmware_quirks.json` (`ext_15000` … `ext_15043`; 15013, 15016 and 15035 keep their earlier ids). 15018–15021 are named in `EXTENSION_REGISTRY` (`mapped: true`); the rest have `mapped: false`.
+Raw uint16 values from one site (#132). V10R01B04D00: the undated scan in the [Extensions Manifest](FRANKLINWH_EXTENSIONS_MANIFEST.md). V12R02B60D00: the 2026-10-20 re-scan and an owner read on 2026-10-31 (15000–15039 only). **Candidates are inferred from equal or near values in the same capture, not measured meanings**; none is used by the library. Each register has an entry in `firmware_quirks.json` (`ext_15000` … `ext_15043`; 15013, 15016 and 15035 keep their earlier ids). Every register 15000–15043 and 16002 is listed in `EXTENSION_REGISTRY`, so the sequencer shows its name on a read: the ones with a SunSpec match by that point's name (e.g. 15035 `SoCHighRes`, 15013 `BatW`), the rest as `Unknown<address>` with status `unknown`. The low word of each 32-bit pair (15007, 15015, 15030, 15034) is read with its high word. A name is not a claimed meaning: `mapped` in `firmware_quirks.json` still says which meanings are measured.
 
 | PDU | V10 | V12 10-20 | V12 10-31 | Meaning |
 |---|---|---|---|---|

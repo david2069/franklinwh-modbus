@@ -637,6 +637,8 @@ class SunSpecSequencer:
                     symbols = reg_config.get('symbols')
                     if symbols and val in symbols:
                         meaning = f" ({symbols[val]})"
+                    if reg_config.get('name'):
+                        meaning += f" [{reg_config['name']}]"
                 logger.info(f"  Read {tag}: {val}{meaning}")
             except Exception as e:
                 logger.error(f"  Read {tag} failed: {e}")

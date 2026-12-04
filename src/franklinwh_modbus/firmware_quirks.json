@@ -449,7 +449,9 @@
           "note": "Meaning unconfirmed."
         }
       ],
-      "library_handling": {},
+      "library_handling": {
+        "franklinwh-modbus": "Named Unknown16002 in EXTENSION_REGISTRY (status unknown); not read by the library."
+      },
       "mapped": false
     },
     "ext_15507_15509_writes": {
@@ -921,7 +923,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15000 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15001": {
@@ -972,7 +974,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15001 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15002": {
@@ -1023,7 +1025,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15002 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15003": {
@@ -1085,7 +1087,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named PVOutPw in EXTENSION_REGISTRY (status measured); not read by the library."
       }
     },
     "ext_15004": {
@@ -1136,7 +1138,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15004 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15005": {
@@ -1187,7 +1189,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15005 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15006": {
@@ -1249,7 +1251,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15006 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15007": {
@@ -1362,7 +1364,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15008 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15009": {
@@ -1413,7 +1415,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15009 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15010": {
@@ -1464,7 +1466,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15010 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15011": {
@@ -1526,7 +1528,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named HomeLoad in EXTENSION_REGISTRY (status measured); not read by the library."
       }
     },
     "ext_15012": {
@@ -1577,7 +1579,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15012 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15014": {
@@ -1639,7 +1641,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15014 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15015": {
@@ -1752,7 +1754,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15017 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15018": {
@@ -2029,7 +2031,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named InvW in EXTENSION_REGISTRY (status measured); not read by the library."
       }
     },
     "ext_15023": {
@@ -2080,7 +2082,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15023 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15024": {
@@ -2142,7 +2144,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Hz in EXTENSION_REGISTRY (status inferred); not read by the library."
       }
     },
     "ext_15025": {
@@ -2204,7 +2206,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named LNV in EXTENSION_REGISTRY (status measured); not read by the library."
       }
     },
     "ext_15026": {
@@ -2255,7 +2257,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15026 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15027": {
@@ -2306,7 +2308,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15027 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15028": {
@@ -2357,7 +2359,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15028 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15029": {
@@ -2419,7 +2421,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named TotWhInj in EXTENSION_REGISTRY (status measured); not read by the library."
       }
     },
     "ext_15030": {
@@ -2532,7 +2534,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15031 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15032": {
@@ -2583,7 +2585,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15032 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15033": {
@@ -2645,7 +2647,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named TotWhAbs in EXTENSION_REGISTRY (status measured); not read by the library."
       }
     },
     "ext_15034": {
@@ -2758,7 +2760,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named SoH in EXTENSION_REGISTRY (status inferred); not read by the library."
       }
     },
     "ext_15037": {
@@ -2809,7 +2811,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15037 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15038": {
@@ -2860,7 +2862,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15038 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15039": {
@@ -2911,7 +2913,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15039 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15040": {
@@ -2984,7 +2986,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named PVPowerApp in EXTENSION_REGISTRY (status inferred); not read by the library."
       }
     },
     "ext_15041": {
@@ -3024,7 +3026,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15041 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15042": {
@@ -3064,7 +3066,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15042 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_15043": {
@@ -3104,7 +3106,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library."
+        "franklinwh-modbus": "Named Unknown15043 in EXTENSION_REGISTRY (status unknown); not read by the library."
       }
     },
     "ext_unpopulated_ranges": {
@@ -3224,7 +3226,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library.",
+        "franklinwh-modbus": "Named BatW in EXTENSION_REGISTRY (status measured); not read by the library.",
         "franklinwh-modbus-bridge": "Read every poll as a raw, unconfirmed point."
       },
       "mapped": true
@@ -3321,7 +3323,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library.",
+        "franklinwh-modbus": "Named OpStatus in EXTENSION_REGISTRY (status inferred); not read by the library.",
         "franklinwh-modbus-bridge": "Read every poll as a raw, unconfirmed point."
       },
       "mapped": false
@@ -3407,7 +3409,7 @@
         }
       ],
       "library_handling": {
-        "franklinwh-modbus": "Not read by this library.",
+        "franklinwh-modbus": "Named SoCHighRes in EXTENSION_REGISTRY (status measured); not read by the library.",
         "franklinwh-modbus-bridge": "Read every poll as a raw, unconfirmed point."
       },
       "mapped": true

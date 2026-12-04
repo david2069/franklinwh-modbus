@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `EXTENSION_REGISTRY` now lists every extension register 15000–15043 and 16002. Registers with a SunSpec match get that name (e.g. 15035 `SoCHighRes`, 15013 `BatW`, 15022 `InvW`), with type and scale; the rest are `Unknown<address>` with the new status `unknown`. The sequencer shows the name next to raw reads, e.g. `Read 16002: 20 [Unknown16002]`. A raw sequencer read of 15024, 15025, 15035 or 15036 now returns the scaled value (Hz, V, %), and 15006, 15014, 15029 and 15033 read as 32-bit pairs.
+
 ### Fixed
 - `firmware_quirks.json`: Model 704 discharge works on V12R02B65D00 (measured 2026-12-04 at SoC 54 %, two clients, #92). The earlier "discharge refused" owner report did not reproduce. Model 704 charge is still refused.
 
