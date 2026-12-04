@@ -34,7 +34,7 @@
     ],
     "notes": [
       "While active, extension 15016 reads 6, and the FranklinWH app shows VPP Mode.",
-      "V12R02B60D00 and V12R02B65D00 refuse M704 charge (exception 3), and V12R02B65D00 refuses M704 discharge too (owner report); this block is the only working dispatch path found there.",
+      "V12R02B60D00 and V12R02B65D00 refuse M704 charge (exception 3); this block is the only working charge path found there. M704 discharge works on both (V12R02B65D00 measured 2026-12-04, #92).",
       "An active M704 WSet took priority over a 17000 standby (October).",
       "Charge tested at 1000-5000 W from the grid with no PV; power held within a few W of DispW.",
       "At the target SoC the battery stops and stays in standby (about -30 W) while DispEna is still 1.",

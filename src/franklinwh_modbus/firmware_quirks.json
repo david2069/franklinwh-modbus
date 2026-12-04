@@ -51,14 +51,14 @@
         },
         {
           "firmware": "V12R02B65D00",
-          "value": "not measured: a discharge command was refused with exception 3",
-          "status": "reported",
-          "date": "2026-12-03",
+          "value": "positive = discharge",
+          "status": "measured",
+          "date": "2026-12-04",
           "site_count": 1,
           "refs": [
             "david2069/franklinwh-modbus#92"
           ],
-          "note": "Owner report (CLI monitor): both charge and discharge refused with exception 3. On V12R02B60D00 a positive WSet discharged; that no longer works here. Which points the monitor wrote is not recorded."
+          "note": "WSetMod=1, WSet=+1000 at SoC 54-55 %: battery discharge moved from about 1450 W (house load) to 999-1003 W and held, then returned after release. Two runs with two clients (separate single-register writes, and one multi-register write): no exception 3. An owner report on 2026-12-03 of a discharge refused with exception 3 did not reproduce. An earlier accepted discharge with no effect was at SoC 10 %, near the 5 % reserve."
         }
       ],
       "library_handling": {
