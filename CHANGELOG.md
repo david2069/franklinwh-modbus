@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `firmware_quirks.json`: Model 704 discharge works on V12R02B65D00 (measured 2026-12-04 at SoC 54 %, two clients, #92). The earlier "discharge refused" owner report did not reproduce. Model 704 charge is still refused.
+
 ## [0.16.0] - 2026-12-04
 
 > **No breaking changes.** Everything from 0.16.0b1 and 0.16.0b2 (below), plus the changes in this section. Bridges and other consumers need their own pin move to `franklinwh-modbus==0.16.0`.
