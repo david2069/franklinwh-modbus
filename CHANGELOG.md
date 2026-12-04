@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-04
+
+> **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.16.1`.
+>
+> - **Register names:** `EXTENSION_REGISTRY` lists every extension register 15000–15043 and 16002 (unknown ones as `Unknown<address>`), so tools can show names instead of keeping their own table.
+> - **Firmware data:** Model 704 discharge works on V12R02B65D00; charge is still refused.
+
 ### Added
 - `EXTENSION_REGISTRY` now lists every extension register 15000–15043 and 16002. Registers with a SunSpec match get that name (e.g. 15035 `SoCHighRes`, 15013 `BatW`, 15022 `InvW`), with type and scale; the rest are `Unknown<address>` with the new status `unknown`. The sequencer shows the name next to raw reads, e.g. `Read 16002: 20 [Unknown16002]`. A raw sequencer read of 15024, 15025, 15035 or 15036 now returns the scaled value (Hz, V, %), and 15006, 15014, 15029 and 15033 read as 32-bit pairs.
 
@@ -365,7 +372,9 @@ Behaviour changes that can affect code built on the library:
 - CLI tool with `--status`, `--charge`, `--discharge`, `--stop`
 - Basic alarm monitoring
 
-[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.0b1...HEAD
+[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.0...v0.16.1
+[0.16.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.0b1...v0.16.0
 [0.16.0b1]: https://github.com/david2069/franklinwh-modbus/compare/v0.15.0...v0.16.0b1
 [0.15.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.13.0...v0.14.0
