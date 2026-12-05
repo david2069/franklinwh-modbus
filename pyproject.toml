@@ -47,4 +47,4 @@ Changelog = "https://github.com/david2069/franklinwh-modbus/blob/develop/CHANGEL
 where = ["src"]
 
 [tool.setuptools.package-data]
-franklinwh_modbus = ["firmware_quirks.json", "registers/*.json"]
+franklinwh_modbus = ["firmware_quirks.json", "modbus_capability.json", "registers/*.json"]
