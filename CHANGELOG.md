@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `modbus_capability.json` now ships in the wheel, so `load_capability_schema()` works for installs from PyPI; it returned `{}` before (#141). A test checks that every JSON file in the package is package data.
+
 ## [0.16.1] - 2026-12-04
 
 > **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.16.1`.
