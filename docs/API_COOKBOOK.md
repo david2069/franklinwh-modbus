@@ -28,7 +28,8 @@ finally:
 | Call | What it does | Writes? |
 |---|---|---|
 | `connect()` | Opens the TCP session, scans for the "SunS" marker and models, and reads the M702 power ratings. **Never writes** (since 0.9.6). | No |
-| `FranklinWHController(..., persistent=True)` | One connection, one request at a time: every call shares one socket under a lock, so threads can share a controller. `persistent=False` closes the socket after each call, so another Modbus client can use the aGate between calls (it takes one client at a time). | No |
+| `FranklinWHController(..., persistent=True)` | One connection, one request at a time: every call shares one socket under a lock, so threads can share a controller. `persistent=False` opens one socket per call (all of that call's requests share it) and closes it when the call returns, so another Modbus client can use the aGate between calls (it takes one client at a time). | No |
+| `ctrl.link_stats()` | TCP counters since the controller was created: `connect_attempts`, `connections_opened`, `connect_failures`, `timeouts`, `reconnects` (each a rescan). For callers that budget connections to the aGate; the policy is the caller's. | No |
 | `disconnect()` | Closes the session. | No |
 | `is_connected()` | Reads the "SunS" marker to check the link. | No |
 | `reconnect()` | Closes and reopens the session and rescans. | No |
