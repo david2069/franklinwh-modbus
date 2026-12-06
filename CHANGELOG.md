@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-06
+
+> **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.17.0`.
+>
+> - **TCP connections (#180):** with `persistent=False`, one call now uses one connection to the aGate instead of one per register read or write. No sockets are left open by a second `connect()` or a failed scan, and only network errors trigger a reconnect.
+> - **New `link_stats()`:** connection counters for callers that budget connections.
+> - **Packaging (#141):** `modbus_capability.json` is in the wheel again.
+
 ### Fixed
 - **TCP connections (#180).** With `persistent=False`, every register read or write opened its own TCP connection to the aGate; one call now uses one connection for all its requests. A second `connect()` closes the first client's socket, and a failed scan no longer leaves its socket open. Only transport errors (socket, timeout, connection) trigger a reconnect and rescan; before, any error whose message contained "modbus", "socket" or "timeout" did, including Modbus exception responses.
 - `modbus_capability.json` now ships in the wheel, so `load_capability_schema()` works for installs from PyPI; it returned `{}` before (#141). A test checks that every JSON file in the package is package data.
@@ -379,7 +387,8 @@ Behaviour changes that can affect code built on the library:
 - CLI tool with `--status`, `--charge`, `--discharge`, `--stop`
 - Basic alarm monitoring
 
-[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.1...v0.17.0
 [0.16.1]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.0b1...v0.16.0
 [0.16.0b1]: https://github.com/david2069/franklinwh-modbus/compare/v0.15.0...v0.16.0b1
