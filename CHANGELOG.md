@@ -8,7 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **TCP connections (#180).** With `persistent=False`, every register read or write opened its own TCP connection to the aGate; one call now uses one connection for all its requests. A second `connect()` closes the first client's socket, and a failed scan no longer leaves its socket open. Only transport errors (socket, timeout, connection) trigger a reconnect and rescan; before, any error whose message contained "modbus", "socket" or "timeout" did, including Modbus exception responses.
 - `modbus_capability.json` now ships in the wheel, so `load_capability_schema()` works for installs from PyPI; it returned `{}` before (#141). A test checks that every JSON file in the package is package data.
+
+### Added
+- `link_stats()`: TCP counters (connect attempts, connections opened, connect failures, timeouts, reconnects) for callers that budget connections (#180).
 
 ## [0.16.1] - 2026-12-04
 

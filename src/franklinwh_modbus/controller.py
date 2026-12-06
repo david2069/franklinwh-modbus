@@ -29,9 +29,12 @@ except ImportError:
     SUNSPEC_AVAILABLE = False
 
 try:
-    from sunspec2.modbus.modbus import ModbusClientException
+    from sunspec2.modbus.modbus import (ModbusClientError, ModbusClientException,
+                                        ModbusClientTimeout)
 except ImportError:
-    class ModbusClientException(Exception): pass
+    class ModbusClientError(Exception): pass
+    class ModbusClientException(ModbusClientError): pass
+    class ModbusClientTimeout(ModbusClientError): pass
 
 # Cloud API availability flag
 CLOUD_API_AVAILABLE = False
@@ -50,12 +53,15 @@ def _io(method):
     """Run a controller method under the I/O lock (#134).
 
     The lock is re-entrant, so I/O methods may call each other. With
-    persistent=False the socket is closed when the outermost call returns.
+    persistent=False the outermost call opens one socket and closes it when it
+    returns, so the whole call is one TCP connection (#180).
     """
     @functools.wraps(method)
     def wrapper(self, *args, **kwargs):
         with self._io_lock:
             self._io_depth += 1
+            if self._io_depth == 1 and not self.persistent:
+                self._open_socket()
             try:
                 return method(self, *args, **kwargs)
             finally:
@@ -188,6 +194,10 @@ class FranklinWHController:
         self.persistent = persistent
         self._io_lock = threading.RLock()
         self._io_depth = 0
+        # TCP accounting for callers that budget connections to the aGate (#180)
+        self._link_stats: Dict[str, int] = dict.fromkeys(
+            ('connect_attempts', 'connections_opened', 'connect_failures',
+             'timeouts', 'reconnects'), 0)
         # The last write that raised, so a refusal can be logged with its frame (#114 A4)
         self._failed_write: Optional[Tuple[int, bytes]] = None
         # Opt-in record of every write and the aGate's reply (#124).
@@ -225,6 +235,8 @@ class FranklinWHController:
     def connect(self) -> bool:
         """Connect and scan for models."""
         try:
+            # A second connect() must not leave the first client's socket open (#180 M2)
+            self.disconnect()
             logger.debug(f"Connecting to {self.ip_address}:{self.port} (unit {self.unit_id})")
             self.dev = SunSpecModbusClientDeviceTCP(
                 slave_id=self.unit_id,
@@ -233,6 +245,7 @@ class FranklinWHController:
                 timeout=self.timeout,
             )
             self._track_writes()
+            self._track_connections()
             
             logger.debug(f"Scanning for SunSpec models (base_addr={self.base_address})...")
             # Try different parameter names for scan method (matching reader.py logic)
@@ -251,7 +264,8 @@ class FranklinWHController:
                 int(k) if str(k).isdigit() else k: v 
                 for k, v in self.dev.models.items()
             }
-            # scan() closes its socket when done; open the shared one now (#134)
+            # scan() closes its socket when done; open the shared one now (#134).
+            # With persistent=False the outermost call closes it again.
             self._open_socket()
             
             numeric_models = [k for k in self.models.keys() if isinstance(k, int)]
@@ -276,6 +290,8 @@ class FranklinWHController:
             
         except Exception as e:
             logger.error(f"Connection failed: {e}")
+            # scan() skips its own disconnect when it raises (#180 M3)
+            self._close_socket()
             return False
     
     def _check_orphaned_vpp(self) -> None:
@@ -480,8 +496,12 @@ class FranklinWHController:
             logger.debug("Disconnected")
     
     def _open_socket(self):
-        """Open the shared socket now when persistent, so every request reuses it (#134)."""
-        if not self.persistent or self.dev is None:
+        """Open the shared socket, so every request reuses it (#134, #180).
+
+        With persistent=False the outermost I/O call closes it again.
+        """
+        client = getattr(self.dev, 'client', None) if self.dev else None
+        if client is None or getattr(client, 'socket', None) is not None:
             return
         try:
             self.dev.client.connect()
@@ -606,6 +626,8 @@ class FranklinWHController:
                 timeout=self.timeout,
             )
             self._track_writes()
+            self._track_connections()
+            self._link_stats['reconnects'] += 1
             self.dev.scan()
             self._open_socket()
             
@@ -620,6 +642,7 @@ class FranklinWHController:
             
         except Exception as e:
             logger.error(f"Reconnection failed: {e}")
+            self._close_socket()  # scan() skips its own disconnect when it raises (#180 M3)
             # Drop the models too: the old ones still read on their own
             # sockets, which left extension values missing for hours (#89)
             self.dev = None
@@ -704,6 +727,45 @@ class FranklinWHController:
             return result
 
         self.dev.write = write
+
+    def _track_connections(self):
+        """Count TCP connects and timeouts on the pysunspec2 client (#180)."""
+        client = self.dev.client
+        stats = self._link_stats
+        client_connect, client_read, client_write = client.connect, client.read, client.write
+
+        def connect(*args, **kwargs):
+            stats['connect_attempts'] += 1
+            try:
+                result = client_connect(*args, **kwargs)
+            except Exception:
+                stats['connect_failures'] += 1
+                raise
+            stats['connections_opened'] += 1
+            return result
+
+        def timed(call):
+            def wrapper(*args, **kwargs):
+                try:
+                    return call(*args, **kwargs)
+                except ModbusClientTimeout:
+                    stats['timeouts'] += 1
+                    raise
+            return wrapper
+
+        client.connect = connect
+        client.read = timed(client_read)
+        client.write = timed(client_write)
+
+    def link_stats(self) -> Dict[str, int]:
+        """TCP counters since the controller was created (#180).
+
+        connect_attempts, connections_opened and connect_failures count TCP
+        connects to the aGate (the scan's included); timeouts counts requests
+        with no reply in time; reconnects counts reconnect() calls, each a
+        rescan. Policy (budgets, back-off) is the caller's.
+        """
+        return dict(self._link_stats)
 
     def _point_name(self, addr: int) -> Optional[str]:
         """'<model>.<point>' for a PDU address, from the scanned models; None if unknown."""
@@ -798,15 +860,11 @@ class FranklinWHController:
                 self._log_refusal(e)
                 raise ModbusClientException(f"Rejected by the aGate ({e})") from e
             except Exception as e:
-                # Check if it's a connection-related error
-                err_str = str(e).lower()
+                # Only transport failures reconnect (a full rescan). Matching
+                # 'modbus' in the message sent other errors there too (#180 M4).
                 is_connection_error = (
-                    isinstance(e, (ConnectionError, BrokenPipeError, OSError)) or
-                    'broken pipe' in err_str or
-                    'socket' in err_str or
-                    'timeout' in err_str or
-                    'connection' in err_str or
-                    'modbus' in err_str
+                    isinstance(e, (ConnectionError, OSError, ModbusClientError, ModbusIOError))
+                    and not isinstance(e, ModbusExceptionError)
                 )
                 
                 if is_connection_error and attempt < max_retries - 1:
