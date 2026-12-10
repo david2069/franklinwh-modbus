@@ -55,4 +55,13 @@ While a dispatch is on, the FranklinWH app shows the aGate in **VPP Mode**.
 - Discharge with the checks added in #159.
 - More than one aPower, and other firmware.
 
+**Which firmware.** `firmware_quirks.json` has one observation per tested firmware under the behaviour `disp_battery_dispatch`. Firmware without an observation is untested, not unsupported:
+
+```python
+from franklinwh_modbus.firmware_quirks import quirks_for
+
+q = quirks_for(firmware, actionable_only=True)   # firmware = M1 Vr, e.g. 'V12R02B65D00'
+tested = bool(q and q.get('disp_battery_dispatch'))
+```
+
 The register map, with our names, units and evidence for each register, ships in the package: `franklinwh_modbus.register_maps.load_register_map()`. Design and progress: #157.
