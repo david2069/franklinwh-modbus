@@ -141,6 +141,11 @@ python3 franklinwh_cli.py -i YOUR_AGATE_IP --healthcheck
 # Charge at 3000W with auto-revert after 2 hours
 python3 franklinwh_cli.py -i YOUR_AGATE_IP --charge 3000 --revert 7200
 
+# V12 firmware refuses Model 704 charge: battery dispatch through registers 17022-17027
+# (FranklinWH does not document them; see docs/BATTERY_DISPATCH_17000.md)
+python3 franklinwh_cli.py -i YOUR_AGATE_IP --backend 17000 --charge 1000 --target-soc 95 --duration 1800
+python3 franklinwh_cli.py -i YOUR_AGATE_IP --dispatch-status
+
 # Native hardware mode (Register 15507)
 python3 franklinwh_cli.py -i YOUR_AGATE_IP --mode self-consumption
 
