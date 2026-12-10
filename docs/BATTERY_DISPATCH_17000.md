@@ -30,6 +30,17 @@ print(ctrl.read_battery_dispatch_status())
 ctrl.send_command(BatteryCommand(power_watts=0), backend='17000')
 ```
 
+From the command line (one-shot: the CLI sends the command and exits; the aGate stops by itself):
+
+```bash
+franklinwh-modbus -i 192.0.2.110 --backend 17000 --charge 1000 --target-soc 95 --duration 1800
+franklinwh-modbus -i 192.0.2.110 --backend 17000 --discharge 2000 --target-soc 40 --duration 1800
+franklinwh-modbus -i 192.0.2.110 --dispatch-status        # add --json for scripts
+franklinwh-modbus -i 192.0.2.110 --stop                   # release now
+```
+
+Add `--dry-run` to see the register values without writing. `--target-soc` left out uses the defaults below. `--vmode`, `--loop`, `--revert`, `--target-soc-auto` and the SoC-limit flags can't be combined with `--backend 17000`.
+
 - **Watts only.** A percent command is refused, not converted.
 - **Target SoC.** Charge defaults to 99 %. Discharge defaults to the active reserve plus 5 %, and is refused (E007) when the reserve can't be read. The target must be above the current SoC for a charge (E005) and below it for a discharge (E003); if the SoC can't be read the command is refused (E008). At the target the battery stops and stays in standby until you release.
 - **Timeout.** A device timeout is always written: `duration_s`, or 600 s if you don't give one. When it expires the aGate stops the dispatch. `duration_s` also starts the library's software timeout, as a second stop.

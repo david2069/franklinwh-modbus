@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Firmware record for battery dispatch through registers 17022–17027.** `firmware_quirks.json` has a new behaviour, `disp_battery_dispatch`, with measured observations for V12R02B60D00 and V12R02B65D00 (one site). Consumers can check `quirks_for(firmware)` before offering the dispatch; firmware with no observation is untested (#185).
+- **CLI battery dispatch through registers 17022–17027.** `--backend 17000` sends `--charge`, `--discharge` or `--standby` through the 17000 block (FranklinWH does not document these registers; tested on V12R02B60D00 and V12R02B65D00, one site). It is one-shot: the aGate stops at `--target-soc` or after `--duration` (default 600 s). `--dispatch-status` (with `--json`) reads the block back. Linked from the README and the API Cookbook (#183).
 
 ## [0.17.0] - 2026-12-06
 

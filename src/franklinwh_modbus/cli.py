@@ -129,6 +129,13 @@ Examples:
   %(prog)s -i 192.0.2.110 --max-charge --duration 3600
   %(prog)s -i 192.0.2.110 --max-discharge --duration 3600
   
+  # Battery dispatch through registers 17022-17027 (FranklinWH does not document them;
+  # the only charge path on V12 firmware, where Model 704 refuses charge)
+  %(prog)s -i 192.0.2.110 --backend 17000 --charge 1000 --target-soc 95 --duration 1800
+  %(prog)s -i 192.0.2.110 --backend 17000 --discharge 2000 --target-soc 40 --duration 1800
+  %(prog)s -i 192.0.2.110 --dispatch-status
+  %(prog)s -i 192.0.2.110 --stop
+
   # Software timeout (auto-reverts to cloud control)
   %(prog)s -i 192.0.2.110 --charge 3000 --revert 3600
   
@@ -186,6 +193,12 @@ Examples:
     power_group.add_argument('--standby', action='store_true',
                             help='Set battery to standby (0W)')
     
+    parser.add_argument('--backend', choices=('sunspec', '17000'), default='sunspec',
+                        help="Control path for --charge/--discharge/--standby. 'sunspec' (default): "
+                             "Model 704. '17000': battery dispatch through registers 17022-17027, "
+                             "which FranklinWH does not document; one-shot, the aGate stops at "
+                             "--target-soc or after --duration (default 600 s). Tested on "
+                             "V12R02B60D00 and V12R02B65D00, one site (#157)")
     parser.add_argument('--target-soc', type=float, default=100, help='Target SoC (default: 100)')
     parser.add_argument('--reserve', type=int, default=20, help='Reserve percentage (default: 20)')
     parser.add_argument('--self-reserve', type=int,
@@ -219,6 +232,8 @@ Examples:
     
     # Info
     parser.add_argument('--status', action='store_true', help='Show system status (includes timer state)')
+    parser.add_argument('--dispatch-status', action='store_true',
+                        help='Show the 17000 battery dispatch block (17022-17027) and battery state')
     parser.add_argument('--healthcheck', action='store_true', help='Run health check')
     parser.add_argument('--check-alarms', action='store_true', help='Check and display detailed alarm status')
     parser.add_argument('--monitor', action='store_true', help='Launch interactive terminal dashboard')
@@ -775,6 +790,19 @@ def _print_json(doc) -> None:
     print(json.dumps(doc, indent=2, default=str))
 
 
+def print_dispatch_status(data: dict) -> None:
+    """Print read_battery_dispatch_status() (registers 17010-17027, #157)."""
+    timeout = 'none' if data['timeout_s'] is None else f"{data['timeout_s']}s"
+    print("17000 battery dispatch (registers FranklinWH does not document)")
+    print(f"  Enabled:      {'yes' if data['enabled'] else 'no'}")
+    print(f"  Mode:         {data['mode_name']}")
+    print(f"  Power:        {data['power_w']} W")
+    print(f"  Target SoC:   {data['target_soc_pct']:g}%")
+    print(f"  Timeout:      {timeout}")
+    print(f"  Battery:      {data['battery_power_w']} W (positive = discharging), "
+          f"SoC {data['battery_soc_pct']:g}%, {data['battery_state_name']}")
+
+
 def status_data(ctrl: FranklinWHController) -> dict:
     """The data behind --status, as one dict (the same reads as the text view)."""
     return {
@@ -798,8 +826,20 @@ def main(argv=None):
     )
     parser = create_parser()
     args = parser.parse_args(argv)
-    if args.json and not (args.status or args.healthcheck or args.check_alarms):
-        parser.error('--json works with --status, --healthcheck or --check-alarms')
+    if args.json and not (args.status or args.healthcheck or args.check_alarms or args.dispatch_status):
+        parser.error('--json works with --status, --healthcheck, --check-alarms or --dispatch-status')
+    if args.backend == '17000':
+        # One-shot: the aGate itself stops at the target SoC or the device
+        # timeout, so the software loops and timers don't apply
+        clash = [flag for flag, used in (
+            ('--vmode', args.vmode), ('--mode', args.mode), ('--loop', args.loop),
+            ('--revert', args.revert), ('--target-soc-auto', args.target_soc_auto is not None),
+            ('--max-charge-soc', args.max_charge_soc != 100),
+            ('--min-discharge-soc', args.min_discharge_soc is not None)) if used]
+        if clash:
+            parser.error(f"--backend 17000 can't be used with {', '.join(clash)}")
+    raw_argv = sys.argv[1:] if argv is None else argv
+    target_soc_given = any(a == '--target-soc' or a.startswith('--target-soc=') for a in raw_argv)
     if args.no_banner:
         FranklinWHController._disclaimer_logged = True
     one_shot_exit = False  # Track if we're exiting after a one-shot command (don't reset)
@@ -1098,6 +1138,16 @@ def main(argv=None):
             _print_json({'ok': ok, **data})
             sys.exit(0 if ok else 1)
 
+        if args.dispatch_status:
+            data = ctrl.read_battery_dispatch_status()
+            if args.json:
+                _print_json({'ok': bool(data), **data})
+            elif data:
+                print_dispatch_status(data)
+            else:
+                print("✗ Could not read registers 17010-17027")
+            sys.exit(0 if data else 1)
+
         if args.status:
             if args.detail:
                 print_status(ctrl)
@@ -1369,6 +1419,20 @@ def main(argv=None):
             vmc.run_continuous(duration_seconds=args.duration, enable_safety_checks=False)
             sys.exit(0)
         
+        # Battery dispatch through registers 17022-17027 (#157): one-shot
+        if args.backend == '17000' and args.power is not None:
+            cmd = BatteryCommand(power_watts=args.power, mode=ControlMode.WATTS)
+            success, msg = ctrl.send_command(
+                cmd, dry_run=args.dry_run, backend='17000', duration_s=args.duration,
+                target_soc=args.target_soc if target_soc_given and args.power else None)
+            print(f"Result: {'SUCCESS' if success else 'FAILED'} - {msg}")
+            if success and args.power and not args.dry_run:
+                print("The aGate stops at the target SoC or when the device timeout ends.")
+                print(f"   Check: franklinwh-modbus -i {args.ip} --dispatch-status")
+                print(f"   Stop now: franklinwh-modbus -i {args.ip} --stop")
+            one_shot_exit = True
+            sys.exit(0 if success else 1)
+
         # Direct power control (no mode)
         if args.power is not None:
             # Check for conflicts before direct control (unless skipped)
