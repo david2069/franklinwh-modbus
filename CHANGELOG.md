@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Firmware record for battery dispatch through registers 17022–17027.** `firmware_quirks.json` has a new behaviour, `disp_battery_dispatch`, with measured observations for V12R02B60D00 and V12R02B65D00 (one site). Consumers can check `quirks_for(firmware)` before offering the dispatch; firmware with no observation is untested (#185).
+
 ## [0.17.0] - 2026-12-06
 
 > **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.17.0`.

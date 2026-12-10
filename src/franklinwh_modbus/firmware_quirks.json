@@ -3557,6 +3557,47 @@
       "library_handling": {
         "franklinwh-modbus": "0.16.0 (unreleased): the dispatch target check uses M713 SoC."
       }
+    },
+    "disp_battery_dispatch": {
+      "point": "Battery dispatch block (registers/franklinwh_17000.json: DispEna, DispMod, DispW, DispTmOut, DispSoC)",
+      "description": "Whether a charge or discharge written to the dispatch block is applied, and whether the battery stops at the target SoC. FranklinWH does not document these registers. Firmware with no observation here is untested, not unsupported.",
+      "our_assessment": {
+        "value": "undocumented",
+        "basis": "FranklinWH does not document these registers; known only by measurement."
+      },
+      "vendor_position": {
+        "value": "unknown"
+      },
+      "observations": [
+        {
+          "firmware": "V12R02B60D00",
+          "value": "charge and discharge applied; stops at the target SoC",
+          "status": "measured",
+          "date": "2026-11-25",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-modbus#157",
+            "david2069/franklinwh-modbus#159",
+            "docs/BATTERY_DISPATCH_17000.md"
+          ],
+          "note": "Owner-approved runs, one aPower: charge 1000-5000 W (from the grid too, with no PV), discharge 5000 W, stopped at the target SoC every time. G2 run 2026-12-03: when the device timeout expires the aGate clears DispEna only and keeps the other values (#159)."
+        },
+        {
+          "firmware": "V12R02B65D00",
+          "value": "charge and discharge applied",
+          "status": "measured",
+          "date": "2026-12-04",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-modbus#92",
+            "docs/BATTERY_DISPATCH_17000.md"
+          ],
+          "note": "One aPower: charge 1000 and 3000 W, discharge 2000 W, each within a few W of the setpoint. An earlier grid charge with the app's grid charging set to not allowed ended in an aGate reboot, cause not established; the 2026-12-04 runs had grid charging allowed and no reboot."
+        }
+      ],
+      "library_handling": {
+        "franklinwh-modbus": "0.16.0: send_command() with the dispatch backend (docs/BATTERY_DISPATCH_17000.md) and read_battery_dispatch_status(); opt-in, the default backend is Model 704. Not chosen from this record."
+      }
     }
   }
 }

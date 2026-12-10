@@ -89,3 +89,11 @@ def test_extension_registers_each_have_an_entry():
     for bid, v in b.items():
         if bid.startswith('ext_'):
             assert isinstance(v['mapped'], bool), bid
+
+
+def test_battery_dispatch_entry():
+    # Consumers gate the dispatch block on this record; untested firmware has no observation
+    for fw in ('V12R02B60D00', 'V12R02B65D00'):
+        obs = quirks_for(fw, actionable_only=True)['disp_battery_dispatch']
+        assert obs[0]['status'] == 'measured' and 'applied' in obs[0]['value']
+    assert 'disp_battery_dispatch' not in quirks_for('V10R01B04D00')
