@@ -165,6 +165,8 @@ All commands take `-i <aGate IP>`. Add `--dry-run` to any control command to see
 | `--max-charge` / `--max-discharge` | At the M702 rating | `ctrl.dispatch('charge', 'max')` | ⚠️ M704 |
 | `--standby` | 0 W, keep control | `ctrl.dispatch('standby')` | ⚠️ M704 |
 | `--stop` | Release control | `ctrl.dispatch('stop')` or `ctrl.reset_control_state()` | ⚠️ M704 |
+| `--backend 17000 --charge W` / `--discharge W` | Battery dispatch through 17022–17027 (FranklinWH does not document them); the aGate stops at `--target-soc` or after `--duration` (default 600 s). [Battery Dispatch (17000)](BATTERY_DISPATCH_17000.md) | `send_command(cmd, backend='17000', target_soc=PCT, duration_s=S)` | ⚠️ 17022–17027 |
+| `--dispatch-status` | The 17000 dispatch block and battery state (`--json` too) | `ctrl.read_battery_dispatch_status()` | No |
 | `--revert SECONDS` | Software timer that releases control | `send_command(cmd, duration_s=S)`; see the warning in §5 | ⚠️ M704 |
 | `--target-soc-auto PCT` | Stop when SoC reaches PCT | `ctrl.dispatch('charge', W, target_soc=PCT, blocking=True)` | ⚠️ M704 |
 | `--mode backup\|self\|tou` | Native mode | `ctrl.set_native_mode(n)`; see §8.3 first | ⚠️ 15507 |
@@ -207,6 +209,7 @@ ctrl.dispatch('stop')
 
 - **Over-limit requests are clamped to the M702 rating, keeping the direction** (#28). The aGate itself does no range check (PICS Issue 5).
 - **Release control yourself.** The aGate's own revert timer (`WSetRvrtTms`) counts down but doesn't release. `duration_s` and `--revert` run a software timer on a background thread, **without your lock** (#54). If you share the controller across threads, release from your own watchdog instead.
+- **Charge refused on V12 firmware?** Model 704 charge returns exception 3 on V12R02B60D00 and V12R02B65D00 (#92). Use `backend='17000'`: see [Battery Dispatch (17000)](BATTERY_DISPATCH_17000.md).
 - **Releasing control on exit:** in 0.10.0, stopping a virtual mode could skip the release (#71). Upgrade to the release that fixes #71, or call `reset_control_state()` yourself.
 
 ### 5.1 Recording every write
