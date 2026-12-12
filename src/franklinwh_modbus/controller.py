@@ -2256,6 +2256,10 @@ class FranklinWHController:
             self._record_read_failure('17000 dispatch status', e)
             return {}
         self._record_io_success()
+        return self._dispatch_from_regs(r)
+
+    def _dispatch_from_regs(self, r: Dict[int, int]) -> Dict[str, Any]:
+        """Decode 17010-17014 and 17022-17027 (raw uint16 by address) into the dispatch status dict."""
         tm = (r[17025] << 16) | r[17026]
         return {
             'enabled': r[17022] == 1,
@@ -2269,7 +2273,144 @@ class FranklinWHController:
             'battery_state': r[17014],
             'battery_state_name': self.DISP_BATTERY_STATES.get(r[17014], f'Unknown({r[17014]})'),
         }
-    
+
+    # Non-SunSpec view (#188). Blocks are read one at a time so a block the
+    # firmware refuses doesn't hide the others: (name, first, end exclusive).
+    NON_SUNSPEC_BLOCKS = (('extension', 15000, 15044), ('155xx', 15500, 15514),
+                          ('160xx', 16000, 16003), ('17000', 17000, 17066))
+    # Battery group, in display order: (address, label). Where two registers
+    # carry the same quantity both are listed.
+    NON_SUNSPEC_BATTERY = (
+        (15021, 'aPower count'), (17001, 'Storage unit count'),
+        (15035, 'State of charge'), (15036, 'State of health'),
+        (17010, 'Battery power (+ = discharging)'), (17012, 'Battery DC voltage'),
+        (17011, 'aPower AC voltage'), (17014, 'Battery state'),
+        (15016, 'Operating status'), (17044, 'Energy rating'),
+        (15018, 'Max charge rating'), (15019, 'Max discharge rating'),
+        (17065, 'Active reserve'), (16001, 'Active reserve'),
+    )
+    NON_SUNSPEC_DISPATCH_RANGES = ((17010, 5), (DISP_ENA, 6))
+    NON_SUNSPEC_NOTE = ("FranklinWH does not document these registers; values come from "
+                        "measurement on one site.")
+    _NS_HIDDEN = ('unknown', 'UNKNOWN', 'ZERO')
+
+    @staticmethod
+    def non_sunspec_points() -> Dict[int, Dict[str, Any]]:
+        """Every Non-SunSpec point by address: EXTENSION_REGISTRY plus the 17000 map (#188).
+
+        Pad entries of the 17000 map are left out. Each point: addr, name,
+        label, type, size, sf, units, status, symbols ({int: str}), source
+        ('extension' or '17000'). Data only, no I/O.
+        """
+        from . import codec
+        from .constants import EXTENSION_REGISTRY
+        from .register_maps import load_register_map
+        pts: Dict[int, Dict[str, Any]] = {}
+        for addr, e in EXTENSION_REGISTRY.items():
+            pts[addr] = {'addr': addr, 'name': e['name'], 'label': e['name'], 'type': e['type'],
+                         'size': codec.size(e['type']), 'sf': e.get('sf') or 0,
+                         'units': e.get('units'), 'status': e['status'],
+                         'symbols': dict(e.get('symbols') or {}), 'source': 'extension'}
+        for p in load_register_map('franklinwh_17000')['points']:
+            if p['type'] == 'pad':
+                continue
+            type_ = 'uint16' if p['type'] == 'enum16' else p['type']
+            pts[p['addr']] = {'addr': p['addr'], 'name': p['name'], 'label': p['label'], 'type': type_,
+                              'size': p['size'], 'sf': p.get('sf') or 0, 'units': p.get('units'),
+                              'status': p['status'],
+                              'symbols': {int(k): v for k, v in (p.get('symbols') or {}).items()},
+                              'source': '17000'}
+        return dict(sorted(pts.items()))
+
+    def dispatch_support(self, firmware: Optional[str] = None) -> Dict[str, Any]:
+        """firmware_quirks.json's record of 17000 dispatch for this firmware (#188).
+
+        Reports, never decides: see firmware_quirks.dispatch_support(). With no
+        firmware given, uses M1 Vr from the last scan (None if not read).
+        """
+        from .firmware_quirks import dispatch_support
+        if firmware is None:
+            firmware = self._firmware_suffix()[len(', firmware '):] or None
+        return dispatch_support(firmware)
+
+    @_io
+    def read_non_sunspec(self, include_other: bool = False,
+                         include_unknown: bool = False) -> Dict[str, Any]:
+        """Read the FranklinWH registers outside SunSpec, grouped for display (#188).
+
+        Groups: 'battery' (NON_SUNSPEC_BATTERY), 'dispatch' (as
+        read_battery_dispatch_status(), plus 'support' from dispatch_support();
+        {} when the 17000 block failed) and, with include_other, 'other': every
+        remaining point of EXTENSION_REGISTRY and the 17000 map. Unknown and
+        ZERO points are in 'other' only with include_unknown.
+
+        Each point: addr, name, label, value (scaled; None when its block
+        failed), raw (register words), units, status (as the registry or map
+        gives it), symbol (enum text or None), source. 'errors' maps each
+        block that failed to its error. Read-only: writes nothing.
+        """
+        from . import codec
+        pts = self.non_sunspec_points()
+        battery_addrs = [a for a, _ in self.NON_SUNSPEC_BATTERY]
+        dispatch_addrs = {a for start, n in self.NON_SUNSPEC_DISPATCH_RANGES for a in range(start, start + n)}
+        other_addrs = []
+        if include_other:
+            other_addrs = [a for a, p in pts.items()
+                           if a not in battery_addrs and a not in dispatch_addrs
+                           and (include_unknown or p['status'] not in self._NS_HIDDEN)]
+        regs: Dict[int, int] = {}
+        errors: Dict[str, str] = {}
+        failed = set()
+        for block, first, end in self.NON_SUNSPEC_BLOCKS:
+            ranges = [(a, pts[a]['size']) for a in battery_addrs + other_addrs if first <= a < end]
+            if block == '17000':
+                ranges += list(self.NON_SUNSPEC_DISPATCH_RANGES)
+            if not ranges:
+                continue
+            try:
+                # 17000-17065 answer as one block on every scan: one request
+                gap = (end - first) if block == '17000' else 8
+                regs.update(self.read_register_ranges(ranges, gap=gap))
+            except Exception as e:
+                errors[block] = str(e)
+                failed.add(block)
+                logger.warning(f"Non-SunSpec read of block {block} failed: {e}{self._firmware_suffix()}")
+
+        def block_of(addr):
+            return next(b for b, first, end in self.NON_SUNSPEC_BLOCKS if first <= addr < end)
+
+        def point(addr, label=None):
+            p = pts[addr]
+            out = {'addr': addr, 'name': p['name'], 'label': label or p['label'], 'value': None,
+                   'raw': None, 'units': p['units'], 'status': p['status'], 'symbol': None,
+                   'source': p['source']}
+            if block_of(addr) in failed:
+                return out
+            words = [regs[addr + i] for i in range(p['size'])]
+            raw = codec.decode(words, p['type'])
+            out['raw'] = words
+            out['value'] = round(raw * 10 ** p['sf'], max(0, -p['sf'])) if p['sf'] else raw
+            out['symbol'] = p['symbols'].get(raw)
+            return out
+
+        dispatch: Dict[str, Any] = {}
+        if '17000' not in failed:
+            dispatch = self._dispatch_from_regs(regs)
+            dispatch['support'] = self.dispatch_support()
+        if not errors:
+            self._record_io_success()
+        result = {
+            'documented_by_franklinwh': False,
+            'note': self.NON_SUNSPEC_NOTE,
+            'firmware': self._firmware_suffix()[len(', firmware '):] or None,
+            'battery': [point(a, label) for a, label in self.NON_SUNSPEC_BATTERY],
+            'dispatch': dispatch,
+            'errors': errors,
+        }
+        if include_other:
+            result['other'] = [point(a) for a in other_addrs]
+        return result
+
     @_io
     def _read_dispatch_state(self) -> Dict[str, Any]:
         """Read back the active setpoint (M704) and battery DC power (M714).

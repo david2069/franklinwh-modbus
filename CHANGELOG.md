@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Non-SunSpec view in the CLI and TUI (#188).** FranklinWH does not document the registers outside SunSpec (15000–15043, 15500–15513, 16000–16002, 17000–17099); values come from one site.
+  - Library: `read_non_sunspec()` returns battery metrics and aPower count, the 17000 dispatch state and, on request, every other point, each with its register and evidence status. A block the firmware refuses is reported in `errors` and doesn't hide the others. Read-only.
+  - Library: `dispatch_support(firmware)` (also `firmware_quirks.dispatch_support()`) reports whether that firmware was tested for 17000 dispatch, the lowest tested firmware, and whether this firmware is at or above it. It reports; the client decides.
+  - CLI: `--non-sunspec` (short `--ns`) prints the report; `--detail` adds every other point and `--json` prints the document. Read-only. Control is unchanged: `--backend 17000`.
+  - TUI (`--monitor`): `x` shows the Non-SunSpec panel, `b` switches the control path between SunSpec (Model 704) and the 17000 dispatch, and `g` sets the dispatch target SoC. `b` writes nothing and is refused while a command is active or on firmware below the lowest tested one. `--duration` and `--target-soc` carry into the TUI for the 17000 path.
+  - Design and switch map: `docs/NON_SUNSPEC_DESIGN.md`.
+
+### Fixed
+- **TUI refresh could fail on a Model 714 read error.** `monitor.py` logged through a `logger` it never defined, so that error path raised `NameError` and the whole refresh failed. The module now defines its logger (#188).
+
 ## [0.18.0] - 2026-12-11
 
 > **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.18.0`.

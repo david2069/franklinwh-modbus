@@ -234,6 +234,11 @@ Examples:
     parser.add_argument('--status', action='store_true', help='Show system status (includes timer state)')
     parser.add_argument('--dispatch-status', action='store_true',
                         help='Show the 17000 battery dispatch block (17022-17027) and battery state')
+    parser.add_argument('--non-sunspec', '--ns', dest='non_sunspec', action='store_true',
+                        help='Show the FranklinWH registers outside SunSpec (15000-15043, 15500-15513, '
+                             '16000-16002, 17000-17099): battery metrics and count, and the 17000 '
+                             'battery dispatch. FranklinWH does not document them. Read-only. --detail '
+                             'adds every other point; --json prints the read_non_sunspec() document (#188)')
     parser.add_argument('--healthcheck', action='store_true', help='Run health check')
     parser.add_argument('--check-alarms', action='store_true', help='Check and display detailed alarm status')
     parser.add_argument('--monitor', action='store_true', help='Launch interactive terminal dashboard')
@@ -803,6 +808,54 @@ def print_dispatch_status(data: dict) -> None:
           f"SoC {data['battery_soc_pct']:g}%, {data['battery_state_name']}")
 
 
+def _ns_value(p: dict) -> str:
+    """One Non-SunSpec point's value for display: symbol, value with units, or a dash."""
+    if p['value'] is None:
+        return '\u2014'
+    if p['symbol']:
+        return p['symbol']
+    v = f"{p['value']:g}" if isinstance(p['value'], float) else str(p['value'])
+    return f"{v} {p['units']}" if p['units'] else v
+
+
+def print_non_sunspec(data: dict) -> None:
+    """Print read_non_sunspec() (#188): battery, dispatch, and other points with --detail."""
+    print("Non-SunSpec registers (FranklinWH does not document these; measured on one site)")
+    print(f"Firmware {data['firmware'] or 'not read'}")
+    print()
+    print("Battery")
+    for p in data['battery']:
+        print(f"  {p['label']:<32} {_ns_value(p):<20} {p['addr']} {p['status']}")
+    print()
+    print("Battery dispatch (17022-17027)")
+    d = data['dispatch']
+    if not d:
+        print("  \u2014 (17000 block not read)")
+    else:
+        s = d['support']
+        if s['tested']:
+            fw = f"tested (floor {s['floor']})"
+        elif s['at_or_above_floor']:
+            fw = f"not tested; newer than the floor {s['floor']}"
+        elif s['at_or_above_floor'] is False:
+            fw = f"below the floor {s['floor']}"
+        else:
+            fw = f"unknown (floor {s['floor']})"
+        timeout = 'none' if d['timeout_s'] is None else f"{d['timeout_s']} s"
+        print(f"  {'Firmware':<32} {fw}")
+        print(f"  {'Enabled':<32} {'yes' if d['enabled'] else 'no'}")
+        print(f"  {'Mode / power':<32} {d['mode_name']}, {d['power_w']} W")
+        print(f"  {'Target SoC':<32} {d['target_soc_pct']:g} %")
+        print(f"  {'Timeout':<32} {timeout}")
+    if 'other' in data:
+        print()
+        print("Other")
+        for p in data['other']:
+            print(f"  {p['label']:<32} {_ns_value(p):<20} {p['addr']} {p['status']}")
+    for block, err in data['errors'].items():
+        print(f"\u2717 Block {block} not read: {err}")
+
+
 def status_data(ctrl: FranklinWHController) -> dict:
     """The data behind --status, as one dict (the same reads as the text view)."""
     return {
@@ -826,8 +879,10 @@ def main(argv=None):
     )
     parser = create_parser()
     args = parser.parse_args(argv)
-    if args.json and not (args.status or args.healthcheck or args.check_alarms or args.dispatch_status):
-        parser.error('--json works with --status, --healthcheck, --check-alarms or --dispatch-status')
+    if args.json and not (args.status or args.healthcheck or args.check_alarms or args.dispatch_status
+                          or args.non_sunspec):
+        parser.error('--json works with --status, --healthcheck, --check-alarms, --dispatch-status '
+                     'or --non-sunspec')
     if args.backend == '17000':
         # One-shot: the aGate itself stops at the target SoC or the device
         # timeout, so the software loops and timers don't apply
@@ -1148,6 +1203,15 @@ def main(argv=None):
                 print("✗ Could not read registers 17010-17027")
             sys.exit(0 if data else 1)
 
+        if args.non_sunspec:
+            data = ctrl.read_non_sunspec(include_other=args.detail, include_unknown=args.detail)
+            ok = not data['errors']
+            if args.json:
+                _print_json({'ok': ok, **data})
+            else:
+                print_non_sunspec(data)
+            sys.exit(0 if ok else 1)
+
         if args.status:
             if args.detail:
                 print_status(ctrl)
@@ -1169,7 +1233,10 @@ def main(argv=None):
                 refresh_rate=5.0,
                 use_rich=True,
                 quiet=not args.verbose,  # Monitor implies quiet unless --verbose is used
-                theme=args.theme
+                theme=args.theme,
+                # For the 17000 path (b in the TUI, #188)
+                dispatch_duration_s=args.duration,
+                dispatch_target_soc=args.target_soc if target_soc_given else None,
             )
             monitor = CLIMonitor(config)
             sys.exit(monitor.run())

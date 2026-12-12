@@ -60,6 +60,16 @@ When the battery is under manual Modbus control (via Charge, Discharge, or Stand
 - <kbd>m</kbd> **Max Charge**: Instantly forces the battery to its maximum hardware charge limits.
 - <kbd>M</kbd> **Max Discharge**: Instantly forces the battery to dump absolute maximum power.
 
+### Non-SunSpec (FranklinWH registers outside SunSpec)
+
+FranklinWH does not document these registers; values come from one site (#188). None of these three keys writes to the aGate.
+
+- <kbd>x</kbd> **Non-SunSpec panel**: replaces Solar and Lifetime with battery metrics and aPower count, and the 17000 battery dispatch state (enabled, mode, power, target SoC, timeout, and whether this firmware was tested).
+- <kbd>b</kbd> **Control path**: switches <kbd>c</kbd> <kbd>d</kbd> <kbd>s</kbd> <kbd>m</kbd> <kbd>M</kbd> <kbd>+</kbd> <kbd>-</kbd> between SunSpec Model 704 and the 17000 battery dispatch ([BATTERY_DISPATCH_17000.md](BATTERY_DISPATCH_17000.md)). The header shows `SunSpec` or `Non-SunSpec`. Refused while a command is active (press <kbd>r</kbd> first), on firmware below the lowest tested one, and before the firmware has been read.
+- <kbd>g</kbd> **Target SoC**: the SoC at which the next 17000 dispatch stops (empty = library default). The device timeout comes from `--duration` (default 600 s).
+
+On the 17000 path <kbd>s</kbd> releases the dispatch, and <kbd>r</kbd> releases whichever path is on. Which registers each key reads and writes: [NON_SUNSPEC_DESIGN.md](NON_SUNSPEC_DESIGN.md#switch-and-key-map).
+
 ### Display Controls
 
 - <kbd>R</kbd> **Pause/Resume**: Freezes the display polling. Useful if you want to capture a screenshot or lock a specific anomaly on the screen.

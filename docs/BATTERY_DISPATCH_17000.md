@@ -30,6 +30,8 @@ print(ctrl.read_battery_dispatch_status())
 ctrl.send_command(BatteryCommand(power_watts=0), backend='17000')
 ```
 
+In the TUI (`--monitor`), press <kbd>b</kbd> to send <kbd>c</kbd>/<kbd>d</kbd>/<kbd>s</kbd> through the dispatch and <kbd>x</kbd> to watch it (#188). `--non-sunspec` reads it back with the battery metrics.
+
 From the command line (one-shot: the CLI sends the command and exits; the aGate stops by itself):
 
 ```bash
