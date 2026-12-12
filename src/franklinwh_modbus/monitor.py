@@ -18,7 +18,10 @@ Keyboard Shortcuts:
     M       Max discharge
     +       Increase power by 100W
     -       Decrease power by 100W
-    r       Reset control (release to idle)
+    r       Reset control (release to idle; releases SunSpec and 17000 dispatch)
+    b       Control path: SunSpec (Model 704) or Non-SunSpec (17000 dispatch)
+    g       Target SoC for the next 17000 dispatch command
+    x       Show/hide the Non-SunSpec panel (battery metrics, dispatch state)
     R       Toggle auto-refresh
     1-9     Set refresh rate (1-9 seconds)
     q       Quit
@@ -54,6 +57,8 @@ except ImportError:
 
 from .controller import FranklinWHController
 from .types import BatteryCommand, ControlMode
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -163,6 +168,8 @@ class MonitorConfig:
     theme: str = "dark"  # dark, green, amber, white, paper
     max_history: int = 720  # 60 minutes at 5s intervals
     quiet: bool = False  # Suppress non-error output
+    dispatch_duration_s: Optional[int] = None    # 17000 device timeout (None: library default 600 s)
+    dispatch_target_soc: Optional[float] = None  # 17000 target SoC (None: library default)
 
 
 @dataclass
@@ -330,6 +337,12 @@ class CLIMonitor:
         self.last_key = None      # Last key pressed (for feedback)
         self.last_key_time = 0    # Timestamp of last key
         self.show_help = False    # Show help overlay
+        # Non-SunSpec (#188)
+        self.backend = 'sunspec'          # control path for c/d/s/m/M/+/-: 'sunspec' or '17000'
+        self.show_non_sunspec = False     # x: Non-SunSpec panel in the right column
+        self.ns_data: Dict[str, Any] = {}           # last read_non_sunspec()
+        self.dispatch_status: Dict[str, Any] = {}   # last 17000 dispatch state
+        self.dispatch_target_soc = config.dispatch_target_soc
         
         # Setup signal handlers
         signal.signal(signal.SIGINT, self._signal_handler)
@@ -561,6 +574,8 @@ class CLIMonitor:
             if grid_import_wh:
                 self.data.lifetime_grid_import = grid_import_wh
             
+            self._fetch_non_sunspec()
+
             # Add to history for sparkline
             self.data.history.append({
                 'timestamp': datetime.now(),
@@ -572,6 +587,49 @@ class CLIMonitor:
         except Exception as e:
             return False
             
+    def _fetch_non_sunspec(self) -> None:
+        """Non-SunSpec reads for this tick (#188); read-only, never raises.
+
+        Panel open: read_non_sunspec(). Panel closed with the 17000 path:
+        read_battery_dispatch_status() only, for the header. Otherwise nothing.
+        """
+        try:
+            if self.show_non_sunspec:
+                self.ns_data = self.controller.read_non_sunspec()
+                self.dispatch_status = self.ns_data.get('dispatch') or {}
+            elif self.backend == '17000':
+                self.dispatch_status = self.controller.read_battery_dispatch_status() or {}
+        except Exception as e:
+            logger.debug(f"Non-SunSpec read failed in monitor: {e}")
+
+    def _dispatch_support(self) -> Dict[str, Any]:
+        """dispatch_support() for the firmware read from M1 (None fields until it is read)."""
+        from .firmware_quirks import dispatch_support
+        return dispatch_support(self.data.firmware or None)
+
+    def _command_active(self) -> bool:
+        """A battery command is on: M704 WSetEna = 1, or 17000 dispatch enabled."""
+        return self.data.wset_ena == 1 or bool(self.dispatch_status.get('enabled'))
+
+    def _toggle_backend(self) -> None:
+        """b: switch the control path. Writes nothing (#188)."""
+        if self._command_active():
+            self._log_command("Path not changed: a command is active. Release first (r)")
+            return
+        if self.backend == '17000':
+            self.backend = 'sunspec'
+            self._log_command("Path: SunSpec (Model 704)")
+            return
+        support = self._dispatch_support()
+        if support['at_or_above_floor'] is None:
+            self._log_command("Path not changed: firmware not read yet")
+        elif not support['at_or_above_floor']:
+            self._log_command(f"Path not changed: firmware below {support['floor']}")
+        else:
+            self.backend = '17000'
+            self.dispatch_status = {}
+            self._log_command("Path: Non-SunSpec (17000 dispatch; not documented by FranklinWH)")
+
     def create_layout(self) -> Layout:
         """Create the Rich layout structure."""
         # Main layout with header and body
@@ -597,13 +655,20 @@ class CLIMonitor:
             Layout(name="dc_power", size=13)
         )
         
-        # Right column
-        layout["right"].split_column(
-            Layout(name="ac_power", size=8),
-            Layout(name="solar", size=7),
-            Layout(name="lifetime", size=7),
-            Layout(name="command_console", size=5)
-        )
+        # Right column: x swaps Solar and Lifetime for the Non-SunSpec panel (#188)
+        if self.show_non_sunspec:
+            layout["right"].split_column(
+                Layout(name="ac_power", size=8),
+                Layout(name="non_sunspec", size=14),
+                Layout(name="command_console", size=5)
+            )
+        else:
+            layout["right"].split_column(
+                Layout(name="ac_power", size=8),
+                Layout(name="solar", size=7),
+                Layout(name="lifetime", size=7),
+                Layout(name="command_console", size=5)
+            )
         
         return layout
         
@@ -643,13 +708,20 @@ class CLIMonitor:
         if key_feedback:
             left_content.append(key_feedback, style=f"bold {self.theme.warning_color}")
             
+        # Control path (b, #188) and who has control; short so the left side fits 120 columns
         right_content = Text()
-        right_content.append("Control: ", style="dim")
+        if self.backend == '17000':
+            right_content.append("Non-SunSpec", style="bold yellow")
+        else:
+            right_content.append("SunSpec", style="bold")
+        right_content.append(" \u00b7 ", style="dim")
         if self.data.wset_ena == 1:
             right_content.append("Remote (r=release)", style="bold red")
+        elif self.dispatch_status.get('enabled'):
+            right_content.append("Dispatch ACTIVE (r)", style="bold red")
         else:
             right_content.append("Local", style="bold green")
-            
+
         table = Table(show_header=False, box=None, padding=0, expand=True)
         table.add_column("Left", justify="left")
         table.add_column("Right", justify="right")
@@ -874,6 +946,67 @@ class CLIMonitor:
                     border_style=self.theme.error_color if self.data.active_alarms else self._get_border_style("green"), 
                     box=box.ROUNDED)
         
+    def _ns_point(self, addr: int) -> Optional[Dict[str, Any]]:
+        for p in self.ns_data.get('battery', []):
+            if p['addr'] == addr:
+                return p
+        return None
+
+    def _ns_text(self, addr: int, fmt: str = "{}") -> str:
+        p = self._ns_point(addr)
+        if not p or p['value'] is None:
+            return "\u2014"
+        if p['symbol']:
+            return p['symbol']
+        v = f"{p['value']:g}" if isinstance(p['value'], float) else str(p['value'])
+        return fmt.format(v)
+
+    def render_non_sunspec(self) -> Panel:
+        """Non-SunSpec panel (#188): battery metrics and count, 17000 dispatch state."""
+        content = Text()
+        content.append("Not documented by FranklinWH; measured on one site\n", style="dim italic")
+        if not self.ns_data:
+            content.append("Reading\u2026", style="dim")
+        else:
+            content.append("Battery   ", style="bold")
+            content.append(f"{self._ns_text(15021)} aPower \u00b7 SoC {self._ns_text(15035, '{} %')}"
+                           f" \u00b7 SoH {self._ns_text(15036, '{} %')}\n")
+            content.append(f"          {self._ns_text(17010, '{} W')} {self._ns_text(17014)}"
+                           f" \u00b7 {self._ns_text(17012, '{} V')} DC\n")
+            content.append(f"          reserve {self._ns_text(17065, '{} %')}"
+                           f" \u00b7 status {self._ns_text(15016)}\n")
+            d = self.ns_data.get('dispatch') or {}
+            content.append("Dispatch  ", style="bold")
+            if not d:
+                content.append("\u2014 (17000 block not read)\n", style="dim")
+            else:
+                summary = f"{d['mode_name']} {d['power_w']} W \u2192 {d['target_soc_pct']:g} %"
+                timeout = 'none' if d['timeout_s'] is None else f"{d['timeout_s']} s"
+                if d['enabled']:
+                    content.append(f"ENABLED \u00b7 {summary}\n", style="bold red")
+                elif d['mode']:
+                    content.append("disabled", style="green")
+                    content.append(f" (left from last dispatch: {summary})\n", style="dim")
+                else:
+                    content.append("disabled\n", style="green")
+                s = d.get('support') or {}
+                if s.get('tested'):
+                    fw = "firmware tested"
+                elif s.get('at_or_above_floor'):
+                    fw = f"firmware newer than {s.get('floor')}, not tested"
+                elif s.get('at_or_above_floor') is False:
+                    fw = f"firmware below {s.get('floor')}"
+                else:
+                    fw = "firmware not read"
+                content.append(f"          timeout {timeout} \u00b7 {fw}\n")
+            if self.backend == '17000':
+                target = 'default' if self.dispatch_target_soc is None else f"{self.dispatch_target_soc:g} %"
+                content.append(f"Next      target SoC {target} (g to set)\n", style="dim")
+            for block, err in (self.ns_data.get('errors') or {}).items():
+                content.append(f"Block {block} not read: {err}\n", style="red")
+        return Panel(content, title="[bold]Non-SunSpec[/bold]",
+                     border_style=self._get_border_style("yellow"), box=box.ROUNDED)
+
     def render_command_console(self) -> Panel:
         """Render command console with recent log messages."""
         if not self.command_log:
@@ -907,6 +1040,11 @@ class CLIMonitor:
                 prompt_text = f"Set Self-Consumption Reserve % (0-100): {self.prompt_buffer}_"
             elif self.prompt_mode == 'tou_reserve':
                 prompt_text = f"Set TOU Reserve % (0-100): {self.prompt_buffer}_"
+            elif self.prompt_mode == 'target_soc':
+                prompt_text = f"17000 target SoC % (1-100, empty = default): {self.prompt_buffer}_"
+            elif self.backend == '17000':
+                prompt_text = (f"{self.prompt_mode.capitalize()} watts via 17000 dispatch: "
+                               f"{self.prompt_buffer}_")
             else:
                 prompt_text = f"{self.prompt_mode.capitalize()} watts: {self.prompt_buffer}_"
             content = Text(prompt_text, style="bold yellow")
@@ -925,6 +1063,14 @@ class CLIMonitor:
             line1.append("=release ", style="dim")
             line1.append("[q]", style="bold cyan")
             line1.append("=quit", style="dim")
+            # Non-SunSpec (#188); on this line so line 2 still fits 120 columns
+            line1.append(" [b]", style="bold cyan")
+            line1.append("=path", style="dim")
+            if self.backend == '17000':
+                line1.append(" [g]", style="bold cyan")
+                line1.append("=target SoC", style="dim")
+            line1.append(" [x]", style="bold cyan")
+            line1.append("=non-SunSpec", style="dim")
             
             if self.data.extension_writable:
                 line1.append(" [o]", style="bold cyan")
@@ -966,6 +1112,9 @@ class CLIMonitor:
 [M] Max discharge    - Discharge at maximum rate
 [+] Increase power   - Add 100W to current setting
 [-] Decrease power   - Subtract 100W from current setting
+[b] Control path     - SunSpec (Model 704) or Non-SunSpec (17000 dispatch)
+[g] Target SoC       - Target SoC for the next 17000 dispatch command
+[x] Non-SunSpec      - Show/hide battery metrics and 17000 dispatch state
 [R] Toggle refresh   - Pause/resume display updates
 [1-9] Set rate       - Change refresh interval (seconds)
 [h] Toggle help      - Show/hide this help
@@ -995,8 +1144,11 @@ class CLIMonitor:
             layout["soc_bar"].update(self.render_soc_bar())
             layout["dc_power"].update(self.render_dc_power())
             layout["ac_power"].update(self.render_ac_power())
-            layout["solar"].update(self.render_solar())
-            layout["lifetime"].update(self.render_lifetime())
+            if self.show_non_sunspec:
+                layout["non_sunspec"].update(self.render_non_sunspec())
+            else:
+                layout["solar"].update(self.render_solar())
+                layout["lifetime"].update(self.render_lifetime())
             layout["command_console"].update(self.render_command_console())
         
         return layout
@@ -1093,6 +1245,25 @@ class CLIMonitor:
             self._adjust_power(-100)
             return True
             
+        # Non-SunSpec (#188): b path, x panel, g target SoC; none of them writes
+        if key == 'b':
+            self._toggle_backend()
+            return True
+        if key == 'x':
+            self.show_non_sunspec = not self.show_non_sunspec
+            if self.show_non_sunspec:
+                self.ns_data = {}
+            self._log_command("Non-SunSpec panel " + ("shown" if self.show_non_sunspec else "hidden"))
+            return True
+        if key == 'g':
+            if self.backend != '17000':
+                self._log_command("g sets the 17000 target SoC: switch path first (b)")
+            else:
+                self.show_prompt = True
+                self.prompt_mode = 'target_soc'
+                self.prompt_buffer = ""
+            return True
+
         # Charge mode - enter prompt mode
         if key == 'c':
             self.show_prompt = True
@@ -1139,7 +1310,16 @@ class CLIMonitor:
         if ord(key) in (10, 13):
             try:
                 val = int(self.prompt_buffer) if self.prompt_buffer else 0
-                if self.prompt_mode == 'charge':
+                if self.prompt_mode == 'target_soc':
+                    if not self.prompt_buffer:
+                        self.dispatch_target_soc = None
+                        self._log_command("17000 target SoC: library default")
+                    elif 1 <= val <= 100:
+                        self.dispatch_target_soc = float(val)
+                        self._log_command(f"17000 target SoC: {val} % (next command)")
+                    else:
+                        self._log_command("Error: target SoC must be 1-100")
+                elif self.prompt_mode == 'charge':
                     self._send_command(abs(val))  # Positive = charge
                 elif self.prompt_mode == 'discharge':
                     self._send_command(-abs(val))  # Negative = discharge
@@ -1204,16 +1384,24 @@ class CLIMonitor:
         try:
             from .types import BatteryCommand
             cmd = BatteryCommand(power_watts=power_w)
-            success, msg = self.controller.send_command(cmd)
+            if self.backend == '17000':
+                # 17000 dispatch (#157, #188): watts only; 0 W releases it
+                cmd = BatteryCommand(power_watts=power_w, mode=ControlMode.WATTS)
+                success, msg = self.controller.send_command(
+                    cmd, backend='17000', duration_s=self.config.dispatch_duration_s,
+                    target_soc=self.dispatch_target_soc if power_w else None)
+            else:
+                success, msg = self.controller.send_command(cmd)
             self.current_power = power_w
             
             # Log the command with result
+            via = " (17000)" if self.backend == '17000' else ""
             if power_w > 0:
-                action = f"Charge: {power_w}W"
+                action = f"Charge{via}: {power_w}W"
             elif power_w < 0:
-                action = f"Discharge: {abs(power_w)}W"
+                action = f"Discharge{via}: {abs(power_w)}W"
             else:
-                action = "Standby (0W)"
+                action = "Release 17000 dispatch (0W)" if self.backend == '17000' else "Standby (0W)"
             
             if success:
                 self._log_command(f"{action} — OK")

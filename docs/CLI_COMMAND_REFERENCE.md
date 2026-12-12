@@ -45,9 +45,12 @@ It is installed with the package (`pip install franklinwh-modbus`). From a sourc
 | | `--validate-schedule`| Validate a schedule file schema. | Checking custom schedules for errors before running them. |
 | | `--brief` | Enable minimal sequencer output. | Reducing logs for automated logging and monitoring systems. |
 | **Diagnostics** | `--status` | Snapshot of current metrics. | Checking SoC and current power flow via terminal. |
+| | `--non-sunspec`, `--ns` | Read-only report of the FranklinWH registers outside SunSpec, which FranklinWH does not document: battery metrics and aPower count, and the 17000 battery dispatch state. `--detail` adds every other point (#188). | Checking aPower count, SoC to 0.1 %, or whether a dispatch is active. |
+| | `--dispatch-status` | Read-only: the 17000 battery dispatch block (17022–17027) and battery state (#157). | Checking a dispatch sent with `--backend 17000`. |
+| **Actions** | `--backend` | Control path for `--charge`/`--discharge`/`--standby`/`--max-*`: `sunspec` (default, Model 704) or `17000` (battery dispatch through 17022–17027; one-shot, stops at `--target-soc` or after `--duration`, default 600 s). See [BATTERY_DISPATCH_17000.md](BATTERY_DISPATCH_17000.md). | Charging on V12 firmware, where Model 704 refuses charge (#92). |
 | | `--monitor` | Launch interactive terminal dashboard (TUI). | Real-time visual monitoring of system parameters. |
 | | `--healthcheck` | Comprehensive hardware diagnostic scan. | Troubleshooting "Zombie States" or Modbus connection issues. |
-| | `--json` | With `--status`, `--healthcheck` or `--check-alarms`: one JSON document on stdout, nothing else (logs go to stderr). | Scripts and automations (`\| jq`). |
+| | `--json` | With `--status`, `--healthcheck`, `--check-alarms`, `--dispatch-status` or `--non-sunspec`: one JSON document on stdout, nothing else (logs go to stderr). | Scripts and automations (`\| jq`). |
 | | `--no-banner` | Leave out the licence/disclaimer notice for this run. | Clean terminal output in scripts. |
 | | `-V`, `--version` | Print the installed version and exit (no `-i` needed). | Checking which release is installed. |
 | | `--check-alarms` | Decode hardware error and alarm bitfields. | Diagnosing battery internal faults or grid error codes. |
