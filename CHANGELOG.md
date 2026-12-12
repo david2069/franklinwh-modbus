@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-13
+
+> **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.19.0`.
+>
+> - **Non-SunSpec view (#188):** `read_non_sunspec()` and CLI `--non-sunspec` (`--ns`) report battery metrics, aPower count and the 17000 dispatch state (FranklinWH does not document these registers). Read-only.
+> - **`dispatch_support(firmware)`:** says whether that firmware was tested for 17000 dispatch and whether it is at or above the lowest tested one.
+> - **TUI:** `x` panel, `b` control path (SunSpec / 17000), `g` target SoC; fixes a refresh failure on a Model 714 read error.
+
 ### Added
 - **Non-SunSpec view in the CLI and TUI (#188).** FranklinWH does not document the registers outside SunSpec (15000–15043, 15500–15513, 16000–16002, 17000–17099); values come from one site.
   - Library: `read_non_sunspec()` returns battery metrics and aPower count, the 17000 dispatch state and, on request, every other point, each with its register and evidence status. A block the firmware refuses is reported in `errors` and doesn't hide the others. Read-only.
@@ -409,7 +417,8 @@ Behaviour changes that can affect code built on the library:
 - CLI tool with `--status`, `--charge`, `--discharge`, `--stop`
 - Basic alarm monitoring
 
-[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/david2069/franklinwh-modbus/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.1...v0.17.0
 [0.16.1]: https://github.com/david2069/franklinwh-modbus/compare/v0.16.0...v0.16.1
