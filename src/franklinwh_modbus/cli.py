@@ -825,7 +825,7 @@ def print_non_sunspec(data: dict) -> None:
     print()
     print("Battery")
     for p in data['battery']:
-        print(f"  {p['label']:<32} {_ns_value(p):<14} {p['addr']} {p['status']}")
+        print(f"  {p['label']:<32} {_ns_value(p):<20} {p['addr']} {p['status']}")
     print()
     print("Battery dispatch (17022-17027)")
     d = data['dispatch']
@@ -851,7 +851,7 @@ def print_non_sunspec(data: dict) -> None:
         print()
         print("Other")
         for p in data['other']:
-            print(f"  {p['label']:<32} {_ns_value(p):<14} {p['addr']} {p['status']}")
+            print(f"  {p['label']:<32} {_ns_value(p):<20} {p['addr']} {p['status']}")
     for block, err in data['errors'].items():
         print(f"\u2717 Block {block} not read: {err}")
 

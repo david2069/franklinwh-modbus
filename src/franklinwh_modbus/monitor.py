@@ -723,8 +723,11 @@ class CLIMonitor:
             right_content.append("Local", style="bold green")
 
         table = Table(show_header=False, box=None, padding=0, expand=True)
-        table.add_column("Left", justify="left")
-        table.add_column("Right", justify="right")
+        # The right side (path, control) never wraps or shrinks; the left side
+        # is cut with an ellipsis instead of running into it (#188)
+        table.add_column("Left", justify="left", no_wrap=True, overflow="ellipsis", ratio=1)
+        table.add_column("Right", justify="right", no_wrap=True)
+        right_content = Text("  ") + right_content
         table.add_row(left_content, right_content)
         
         return Panel(table, box=box.SIMPLE, padding=(0, 1))
