@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
-  "about": "Per-firmware record of aGate Modbus behaviour (david2069/franklinwh-modbus#91). Keyed by behaviour id; each behaviour carries one observation per firmware (M1 Vr). Public facts only. Entries are never deleted: a firmware change adds an observation. Code and emulator profiles act only on status 'documented' or 'measured'.",
+  "about": "Per-firmware record of aGate Modbus behaviour (david2069/franklinwh-modbus#91). Keyed by behaviour id; each behaviour carries one observation per model and firmware: M1 Md (an observation's 'model', or default_model when it has none) and M1 Vr. Public facts only. Entries are never deleted: a firmware change adds an observation. Code and emulator profiles act only on status 'documented' or 'measured'.",
+  "default_model": "aGate X",
   "values": {
     "status": [
       "documented",
