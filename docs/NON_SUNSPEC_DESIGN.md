@@ -1,6 +1,6 @@
 # Non-SunSpec view in the CLI and TUI: design
 
-Status: **implemented on branch `feat/non-sunspec-cli-tui`.** G0 (unit tests) passed; G1 (emulator) and G2 (aGate) not run yet. Refs #188.
+Status: **released in 0.19.0.** G0 and G1 (gateway emulator, 2026-12-13) passed; G2 (aGate) not run yet. Refs #188, #193.
 
 "Non-SunSpec" means the FranklinWH registers outside the SunSpec models: 15000–15043, 15500–15513, 16000–16002 and 17000–17099. FranklinWH does not document any of them. Everything here comes from measurement on one site with one aPower (V12R02B60D00 and V12R02B65D00). Every screen and every JSON document that shows these values says so.
 
@@ -278,13 +278,25 @@ Captures go in `docs/images/non-sunspec/`. They are made from the gateway emulat
 
 | File | Shows | Source |
 |---|---|---|
-| `cli-non-sunspec.png` | §3.1 default output | G1 |
-| `cli-non-sunspec-detail.png` | `--detail`, with the Other section | G1 |
-| `tui-panel-idle.png` | Panel open, backend SunSpec, no dispatch | G1 |
-| `tui-backend-17000.png` | Header showing `Backend: 17000` | G1 |
+| `cli-non-sunspec.png` | §3.1 default output | G1 ✓ |
+| `cli-non-sunspec-detail.png` | `--detail`, with the Other section | G1 ✓ |
+| `tui-panel-idle.png` | Panel open, SunSpec path, no dispatch | G1 ✓ |
+| `tui-backend-17000.png` | Header showing `Non-SunSpec` after `b` | G1 ✓ |
 | `tui-dispatch-charge.png` | Charge 1000 W → 95 %, battery responding | **G2** (the emulator stores writes the aGate would drop; see #1167) |
-| `tui-backend-refused.png` | `b` refused on firmware below the floor | G1 (V10 profile) |
+| `tui-backend-refused.png` | `b` refused on firmware below the floor | G1 ✓ (V10 profile) |
 | `tui-release.png` | After `r`: Enabled no, at-rest values | G2 |
+
+✓ = captured: the gateway emulator from its `main` (e4164f3), with franklinwh-modbus 0.19.0 from PyPI. The serial in the TUI header is the emulator's made-up one. The two G2 captures wait for the aGate run.
+
+![--ns](images/non-sunspec/cli-non-sunspec.png)
+
+![--ns --detail](images/non-sunspec/cli-non-sunspec-detail.png)
+
+![TUI panel](images/non-sunspec/tui-panel-idle.png)
+
+![TUI 17000 path](images/non-sunspec/tui-backend-17000.png)
+
+![TUI b refused on V10](images/non-sunspec/tui-backend-refused.png)
 
 Logs from each capture run are saved in `tests/results/`.
 

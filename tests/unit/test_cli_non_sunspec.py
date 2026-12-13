@@ -101,6 +101,17 @@ def test_firmware_support_wording(ctrl_cls, capsys, support, text):
 
 
 
+def test_refused_block_still_states_firmware_floor(ctrl_cls, capsys):
+    """V10: the 17000 block is refused, and the report still says why (#193)."""
+    support = {'tested': False, 'floor': 'V12R02B60D00', 'at_or_above_floor': False, 'observation': None}
+    data = dict(DATA, firmware='V10R01B04D00', dispatch={}, dispatch_support=support,
+                errors={'17000': 'Modbus exception 2'})
+    code, _ = _run([], ctrl_cls, data)
+    out = capsys.readouterr().out
+    assert code == 1
+    assert 'below the floor V12R02B60D00' in out and '17000 block not read' in out
+
+
 def test_ns_is_short_for_non_sunspec(ctrl_cls):
     code, ctrl = _run([], ctrl_cls)
     ctrl_cls.reset_mock()

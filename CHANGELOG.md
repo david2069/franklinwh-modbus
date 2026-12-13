@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`charge_paths(firmware, model=None)` (#194)** reports what the firmware record says about each way to charge the battery. For Model 704, a negative WSet: refused, accepted or untested. On V12 it is refused with exception 3 (measured). For the 17000 dispatch: `dispatch_support()`. It reports and never decides. Also `ctrl.charge_paths()`.
+- **Firmware record keyed on model and firmware (#194).** Observations carry the M1 `Md` they were measured on (`default_model` "aGate X"). `quirks_for()` and `dispatch_support()` take an optional `model`; without it, behaviour is unchanged. On a connected controller, `dispatch_support()` now uses the scanned `Md` as well as `Vr`.
+- Screen captures of the Non-SunSpec CLI and TUI in `docs/NON_SUNSPEC_DESIGN.md` §5, taken on the gateway emulator (#193).
+
 ### Fixed
+- **`--non-sunspec` on firmware below the dispatch floor (#193).** When the aGate refuses the 17000 block (V10), the report now still says the firmware is below the lowest tested one. `read_non_sunspec()` always returns `dispatch_support`.
 - **A late reply could be read as the answer to the next request (#191).** pysunspec2 sends every request with transaction ID 0 and takes whatever reply comes next. After a read timed out, the aGate's late reply became the answer to the following read, so values were garbled until the session reconnected: scale factors read as ASCII (W_SF 30066), and energy counters got a stray word. Every request now carries its own transaction ID; a reply to an earlier request is dropped and counted in `link_stats()['stale_replies']`, and a reply that doesn't match the request is rejected. A write reply may echo a SunSpec address less 40000: the aGate echoes 40318 as 318 (V12R02B65D00). A clean timeout keeps the socket, since the aGate serves one session at a time; a reply cut off part-way closes it.
 - "Reconnection failed" is logged once per failure, with its cause, instead of twice (#191).
 

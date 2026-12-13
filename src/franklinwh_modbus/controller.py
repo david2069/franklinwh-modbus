@@ -2450,16 +2450,39 @@ class FranklinWHController:
                               'source': '17000'}
         return dict(sorted(pts.items()))
 
-    def dispatch_support(self, firmware: Optional[str] = None) -> Dict[str, Any]:
+    def _m1_model(self) -> Optional[str]:
+        """M1 Md from the last scan, e.g. "aGate X"; None when M1 hasn't been read (#194)."""
+        m1 = self.get_model(1)
+        md = getattr(getattr(m1, 'Md', None), 'value', None) if m1 else None
+        return (str(md).strip() or None) if md is not None else None
+
+    def _quirk_key(self, firmware: Optional[str], model: Optional[str]):
+        """(firmware, model) for a quirks lookup: the scanned M1 Vr and Md unless given (#194)."""
+        if firmware is None:
+            firmware = self._firmware_suffix()[len(', firmware '):] or None
+            if model is None:
+                model = self._m1_model()
+        return firmware, model
+
+    def dispatch_support(self, firmware: Optional[str] = None,
+                         model: Optional[str] = None) -> Dict[str, Any]:
         """firmware_quirks.json's record of 17000 dispatch for this firmware (#188).
 
         Reports, never decides: see firmware_quirks.dispatch_support(). With no
-        firmware given, uses M1 Vr from the last scan (None if not read).
+        firmware given, uses M1 Vr and Md from the last scan (None if not read).
         """
         from .firmware_quirks import dispatch_support
-        if firmware is None:
-            firmware = self._firmware_suffix()[len(', firmware '):] or None
-        return dispatch_support(firmware)
+        return dispatch_support(*self._quirk_key(firmware, model))
+
+    def charge_paths(self, firmware: Optional[str] = None,
+                     model: Optional[str] = None) -> Dict[str, Any]:
+        """firmware_quirks.json's record of each charge path for this aGate (#194).
+
+        Reports, never decides: see firmware_quirks.charge_paths(). With no
+        firmware given, uses M1 Vr and Md from the last scan.
+        """
+        from .firmware_quirks import charge_paths
+        return charge_paths(*self._quirk_key(firmware, model))
 
     @_io
     def read_non_sunspec(self, include_other: bool = False,
@@ -2468,7 +2491,9 @@ class FranklinWHController:
 
         Groups: 'battery' (NON_SUNSPEC_BATTERY), 'dispatch' (as
         read_battery_dispatch_status(), plus 'support' from dispatch_support();
-        {} when the 17000 block failed) and, with include_other, 'other': every
+        {} when the 17000 block failed), 'dispatch_support' (always, so a
+        refused 17000 block still says where this firmware stands, #193) and,
+        with include_other, 'other': every
         remaining point of EXTENSION_REGISTRY and the 17000 map. Unknown and
         ZERO points are in 'other' only with include_unknown.
 
@@ -2521,10 +2546,11 @@ class FranklinWHController:
             out['symbol'] = p['symbols'].get(raw)
             return out
 
+        support = self.dispatch_support()
         dispatch: Dict[str, Any] = {}
         if '17000' not in failed:
             dispatch = self._dispatch_from_regs(regs)
-            dispatch['support'] = self.dispatch_support()
+            dispatch['support'] = support
         if not errors:
             self._record_io_success()
         result = {
@@ -2533,6 +2559,7 @@ class FranklinWHController:
             'firmware': self._firmware_suffix()[len(', firmware '):] or None,
             'battery': [point(a, label) for a, label in self.NON_SUNSPEC_BATTERY],
             'dispatch': dispatch,
+            'dispatch_support': support,
             'errors': errors,
         }
         if include_other:

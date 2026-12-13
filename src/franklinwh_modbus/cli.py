@@ -829,10 +829,8 @@ def print_non_sunspec(data: dict) -> None:
     print()
     print("Battery dispatch (17022-17027)")
     d = data['dispatch']
-    if not d:
-        print("  \u2014 (17000 block not read)")
-    else:
-        s = d['support']
+    s = d.get('support') or data.get('dispatch_support')
+    if s:
         if s['tested']:
             fw = f"tested (floor {s['floor']})"
         elif s['at_or_above_floor']:
@@ -841,8 +839,11 @@ def print_non_sunspec(data: dict) -> None:
             fw = f"below the floor {s['floor']}"
         else:
             fw = f"unknown (floor {s['floor']})"
-        timeout = 'none' if d['timeout_s'] is None else f"{d['timeout_s']} s"
         print(f"  {'Firmware':<32} {fw}")
+    if not d:
+        print("  \u2014 (17000 block not read)")
+    else:
+        timeout = 'none' if d['timeout_s'] is None else f"{d['timeout_s']} s"
         print(f"  {'Enabled':<32} {'yes' if d['enabled'] else 'no'}")
         print(f"  {'Mode / power':<32} {d['mode_name']}, {d['power_w']} W")
         print(f"  {'Target SoC':<32} {d['target_soc_pct']:g} %")
