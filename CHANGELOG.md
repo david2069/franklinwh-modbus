@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A late reply could be read as the answer to the next request (#191).** pysunspec2 sends every request with transaction ID 0 and takes whatever reply comes next. After a read timed out, the aGate's late reply became the answer to the following read, so values were garbled until the session reconnected: scale factors read as ASCII (W_SF 30066), and energy counters got a stray word. Every request now carries its own transaction ID; a reply to an earlier request is dropped and counted in `link_stats()['stale_replies']`, and a reply that doesn't match the request is rejected. A clean timeout keeps the socket, since the aGate serves one session at a time; a reply cut off part-way closes it.
+- "Reconnection failed" is logged once per failure, with its cause, instead of twice (#191).
+
 ## [0.19.0] - 2026-12-13
 
 > **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.19.0`.
