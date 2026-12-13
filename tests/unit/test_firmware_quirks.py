@@ -1,6 +1,9 @@
 """#91: firmware_quirks.json is well formed, public-only and loadable."""
 import re
 from pathlib import Path
+from unittest.mock import patch
+
+import pytest
 
 from franklinwh_modbus.firmware_quirks import load_firmware_quirks, quirks_for
 
@@ -97,3 +100,58 @@ def test_battery_dispatch_entry():
         obs = quirks_for(fw, actionable_only=True)['disp_battery_dispatch']
         assert obs[0]['status'] == 'measured' and 'applied' in obs[0]['value']
     assert 'disp_battery_dispatch' not in quirks_for('V10R01B04D00')
+
+
+# --- #194: model key and charge_paths ---
+
+from types import SimpleNamespace  # noqa: E402
+
+from franklinwh_modbus.firmware_quirks import (charge_paths, dispatch_support,  # noqa: E402
+                                               observation_model)
+
+
+def test_default_model_is_the_measured_md():
+    q = load_firmware_quirks()
+    assert q['default_model'] == 'aGate X'
+    o = q['behaviours']['m704_wset_sign']['observations'][0]
+    assert observation_model(o) == 'aGate X'
+    assert observation_model(dict(o, model='aGate X 20')) == 'aGate X 20'
+
+
+def test_quirks_for_model():
+    any_model = quirks_for('V12R02B60D00')
+    assert quirks_for('V12R02B60D00', model='aGate X') == any_model
+    assert quirks_for('V12R02B60D00', model='  agate   x ') == any_model   # case and spacing ignored
+    assert quirks_for('V12R02B60D00', model='Other gateway') is None      # no observations on that model
+
+
+@pytest.mark.parametrize('fw,model,m704,tested', [
+    ('V12R02B60D00', None, False, True),
+    ('V12R02B65D00', 'aGate X', False, True),
+    ('V10R01B04D00', None, None, False),      # no M704 charge observation: untested
+    ('V12R02B65D00', 'Other gateway', None, False),
+    (None, None, None, False),
+])
+def test_charge_paths(fw, model, m704, tested):
+    c = charge_paths(fw, model)
+    assert c['m704']['available'] is m704
+    assert c['17000']['tested'] is tested
+    assert c['17000'] == dispatch_support(fw, model)
+    if m704 is False:
+        assert c['m704']['observation'].startswith('refused') and c['m704']['status'] == 'measured'
+        assert c['m704']['refs']
+
+
+def test_controller_uses_scanned_md_and_vr():
+    from franklinwh_modbus import FranklinWHController
+    with patch('franklinwh_modbus.controller.SUNSPEC_AVAILABLE', True):
+        ctrl = FranklinWHController(ip_address='192.0.2.110')
+    m1 = SimpleNamespace(Vr=SimpleNamespace(value='V12R02B65D00'), Md=SimpleNamespace(value='aGate X'))
+    with patch.object(ctrl, 'get_model', return_value=m1):
+        c = ctrl.charge_paths()
+        assert c['firmware'] == 'V12R02B65D00' and c['model'] == 'aGate X'
+        assert c['m704']['available'] is False and c['17000']['tested'] is True
+        assert ctrl.dispatch_support()['tested'] is True
+    m1.Md.value = 'Other gateway'
+    with patch.object(ctrl, 'get_model', return_value=m1):
+        assert ctrl.charge_paths()['m704']['available'] is None

@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`charge_paths(firmware, model=None)` (#194)** reports what the firmware record says about each way to charge the battery. For Model 704, a negative WSet: refused, accepted or untested. On V12 it is refused with exception 3 (measured). For the 17000 dispatch: `dispatch_support()`. It reports and never decides. Also `ctrl.charge_paths()`.
+- **Firmware record keyed on model and firmware (#194).** Observations carry the M1 `Md` they were measured on (`default_model` "aGate X"). `quirks_for()` and `dispatch_support()` take an optional `model`; without it, behaviour is unchanged. On a connected controller, `dispatch_support()` now uses the scanned `Md` as well as `Vr`.
+- Screen captures of the Non-SunSpec CLI and TUI in `docs/NON_SUNSPEC_DESIGN.md` §5, taken on the gateway emulator (#193).
+
 ### Fixed
 - **`--non-sunspec` on firmware below the dispatch floor (#193).** When the aGate refuses the 17000 block (V10), the report now still says the firmware is below the lowest tested one. `read_non_sunspec()` always returns `dispatch_support`.
-
-### Added
-- Screen captures of the Non-SunSpec CLI and TUI in `docs/NON_SUNSPEC_DESIGN.md` §5, taken on the gateway emulator (#193).
 
 ## [0.19.0] - 2026-12-13
 
