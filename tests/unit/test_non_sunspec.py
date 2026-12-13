@@ -81,6 +81,7 @@ def test_failed_block_does_not_hide_others(ctrl, server):
     assert b[17010]['value'] is None and b[17010]['raw'] is None
     assert b[15035]['value'] == 55.3 and b[16001]['value'] == 20
     assert r['dispatch'] == {}
+    assert r['dispatch_support']['tested'] and r['dispatch_support']['floor'] == 'V12R02B60D00'
 
 
 def test_other_hides_unknown_unless_asked(ctrl):

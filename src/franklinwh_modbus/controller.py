@@ -2363,7 +2363,9 @@ class FranklinWHController:
 
         Groups: 'battery' (NON_SUNSPEC_BATTERY), 'dispatch' (as
         read_battery_dispatch_status(), plus 'support' from dispatch_support();
-        {} when the 17000 block failed) and, with include_other, 'other': every
+        {} when the 17000 block failed), 'dispatch_support' (always, so a
+        refused 17000 block still says where this firmware stands, #193) and,
+        with include_other, 'other': every
         remaining point of EXTENSION_REGISTRY and the 17000 map. Unknown and
         ZERO points are in 'other' only with include_unknown.
 
@@ -2416,10 +2418,11 @@ class FranklinWHController:
             out['symbol'] = p['symbols'].get(raw)
             return out
 
+        support = self.dispatch_support()
         dispatch: Dict[str, Any] = {}
         if '17000' not in failed:
             dispatch = self._dispatch_from_regs(regs)
-            dispatch['support'] = self.dispatch_support()
+            dispatch['support'] = support
         if not errors:
             self._record_io_success()
         result = {
@@ -2428,6 +2431,7 @@ class FranklinWHController:
             'firmware': self._firmware_suffix()[len(', firmware '):] or None,
             'battery': [point(a, label) for a, label in self.NON_SUNSPEC_BATTERY],
             'dispatch': dispatch,
+            'dispatch_support': support,
             'errors': errors,
         }
         if include_other:
