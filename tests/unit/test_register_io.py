@@ -74,6 +74,8 @@ class _Handler(socketserver.BaseRequestHandler):
                 if addr + i not in srv.ignore_writes:
                     srv.registers[addr + i] = v
             body = pdu[:5]
+            if srv.echo_addr:
+                body = body[:1] + struct.pack('>H', srv.echo_addr(addr)) + body[3:]
         tid, unit = self._hdr
         self.request.sendall(struct.pack('>HHHB', tid, 0, len(body) + 1, unit) + body)
 
@@ -110,6 +112,7 @@ def server():
     srv.tids = []
     srv.cut_frame = set()       # addresses answered with half a header (#191)
     srv.stale_frame = False     # send a reply with the wrong transaction ID first (#191)
+    srv.echo_addr = None        # address -> address echoed in a write reply (#191)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     yield srv

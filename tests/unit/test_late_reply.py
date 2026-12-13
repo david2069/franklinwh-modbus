@@ -107,3 +107,27 @@ def test_each_request_has_its_own_transaction_id(server):
     ctrl.read_registers(15507, 1)
     ctrl.read_registers(15508, 1)
     assert len(set(server.tids)) == 2 and 0 not in server.tids
+
+
+def test_write_reply_with_address_less_40000_is_accepted(server):
+    """The aGate echoes 40318 as 318 in a write reply (V12R02B65D00, G2 2026-12-14)."""
+    ctrl = _guarded(server, timeout=2)
+    client = ctrl.dev.client
+    server.registers.update({40318: 1, 40319: 0, 40320: 0})
+    server.echo_addr = lambda a: a - 40000 if a >= 40000 else a
+    client.write(40318, bytes.fromhex('0000'))          # FC06
+    client.write(40319, bytes.fromhex('00010002'))      # FC16
+    assert [server.registers[a] for a in (40318, 40319, 40320)] == [0, 1, 2]
+    client.write(15100, bytes.fromhex('0007'))          # below 40000: echoed as sent
+    assert server.registers[15100] == 7
+
+
+@pytest.mark.parametrize('data', ['0000', '00010002'])
+def test_write_reply_with_another_address_is_refused(server, data):
+    ctrl = _guarded(server, timeout=2)
+    client = ctrl.dev.client
+    server.registers.update({40318: 1, 40319: 0})
+    server.echo_addr = lambda a: a + 1
+    with pytest.raises(Exception, match='reply does not match the request'):
+        client.write(40318, bytes.fromhex(data))
+    assert client.socket is None

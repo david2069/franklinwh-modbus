@@ -127,12 +127,22 @@ def _checked_tcp_read(client, stats, addr, count, op=3):
     return body[2:]
 
 
+def _echo_addr_ok(echo: bytes, addr) -> bool:
+    """The address a write reply echoes: the requested one, or, for 40000 and up,
+    the requested one minus 40000. The aGate echoes 40318 as 318 (V12R02B65D00,
+    measured 2026-12-14, #191); the transaction ID already ties the reply to the request.
+    """
+    got, addr = struct.unpack('>H', echo)[0], int(addr)
+    return got == addr or (addr >= 40000 and got == addr - 40000)
+
+
 def _checked_tcp_write(client, stats, addr, data):
     """ModbusClientTCP._write (FC16), with the reply matched to the request (#191)."""
     n = len(data) // 2
     what = f'write {addr} x{n}'
     body = _exchange(client, stats, struct.pack('>BHHB', 16, int(addr), n, len(data)) + bytes(data), what)
-    _reply_matches(client, body, 16, lambda b: b[1:5] == struct.pack('>HH', int(addr), n),
+    _reply_matches(client, body, 16,
+                   lambda b: len(b) == 5 and _echo_addr_ok(b[1:3], addr) and b[3:5] == struct.pack('>H', n),
                    'Modbus exception: %d', what)
 
 
@@ -141,7 +151,9 @@ def _checked_tcp_write_single(client, stats, addr, data):
     what = f'write {addr} x1'
     pdu = struct.pack('>BH', 6, int(addr)) + bytes(data)
     body = _exchange(client, stats, pdu, what)
-    _reply_matches(client, body, 6, lambda b: b == pdu, 'Modbus exception: %d', what)
+    _reply_matches(client, body, 6,
+                   lambda b: len(b) == len(pdu) and _echo_addr_ok(b[1:3], addr) and b[3:] == pdu[3:],
+                   'Modbus exception: %d', what)
 
 
 # Cloud API availability flag
