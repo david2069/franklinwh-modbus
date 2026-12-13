@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **`--non-sunspec` on firmware below the dispatch floor (#193).** When the aGate refuses the 17000 block (V10), the report now still says the firmware is below the lowest tested one. `read_non_sunspec()` always returns `dispatch_support`.
+
+### Added
+- Screen captures of the Non-SunSpec CLI and TUI in `docs/NON_SUNSPEC_DESIGN.md` §5, taken on the gateway emulator (#193).
+
 ## [0.19.0] - 2026-12-13
 
 > **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.19.0`.
