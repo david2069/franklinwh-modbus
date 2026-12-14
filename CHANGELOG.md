@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- **17000 dispatch at the target SoC.** On V12R02B65D00 the battery stops charging at the target, but the dispatch stays on and the battery is held idle until the device timeout. Recorded in `firmware_quirks.json` (`disp_battery_dispatch`) and `docs/BATTERY_DISPATCH_17000.md`. The library does not release at the target. One run, from [DC bridge #1223](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/1223).
+
 ## [0.20.0] - 2026-12-14
 
 > **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.20.0`.

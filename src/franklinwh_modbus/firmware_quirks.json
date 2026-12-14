@@ -3606,6 +3606,18 @@
             "docs/BATTERY_DISPATCH_17000.md"
           ],
           "note": "One aPower: charge 1000 and 3000 W, discharge 2000 W, each within a few W of the setpoint. An earlier grid charge with the app's grid charging set to not allowed ended in an aGate reboot, cause not established; the 2026-12-04 runs had grid charging allowed and no reboot."
+        },
+        {
+          "firmware": "V12R02B65D00",
+          "value": "charge stops at the target SoC, but the dispatch stays enabled and the battery is held idle until the device timeout",
+          "status": "measured",
+          "date": "2026-12-14",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-direct-connect-bridge#1223",
+            "docs/BATTERY_DISPATCH_17000.md"
+          ],
+          "note": "One run, one aPower, owner-approved: charge 3000 W to 89 %, device timeout 900 s, no client running after the send. At 89.0 % the battery went to standby (about -30 W) while DispEna stayed 1 and 15016 stayed 6; DispEna went to 0 only at the 900 s timeout, keeping the other values. A client that wants the operating mode back at the target releases the dispatch itself."
         }
       ],
       "library_handling": {

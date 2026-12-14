@@ -32,7 +32,7 @@ ctrl.send_command(BatteryCommand(power_watts=0), backend='17000')
 
 In the TUI (`--monitor`), press <kbd>b</kbd> to send <kbd>c</kbd>/<kbd>d</kbd>/<kbd>s</kbd> through the dispatch and <kbd>x</kbd> to watch it (#188). `--non-sunspec` reads it back with the battery metrics.
 
-From the command line (one-shot: the CLI sends the command and exits; the aGate stops by itself):
+From the command line (one-shot: the CLI sends the command and exits; the aGate stops charging or discharging at the target, and clears the dispatch only at the device timeout):
 
 ```bash
 franklinwh-modbus -i 192.0.2.110 --backend 17000 --charge 1000 --target-soc 95 --duration 1800
@@ -45,6 +45,7 @@ Add `--dry-run` to see the register values without writing. `--target-soc` left 
 
 - **Watts only.** A percent command is refused, not converted.
 - **Target SoC.** Charge defaults to 99 %. Discharge defaults to the active reserve plus 5 %, and is refused (E007) when the reserve can't be read. The target must be above the current SoC for a charge (E005) and below it for a discharge (E003); if the SoC can't be read the command is refused (E008). At the target the battery stops and stays in standby until you release.
+- **At the target SoC.** The battery stops charging, but the dispatch stays on: 17022 stays 1, 15016 stays 6, and the battery is held idle (about −30 W) until the device timeout. Only then does the aGate clear 17022 and resume its operating mode (V12R02B65D00, one run, 2026-12-14, [DC bridge #1223](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/1223)). The library does not release at the target. To hand the battery back at the target, release it yourself (0 W or `reset_control_state()`) or keep `duration_s` short. `dispatch_source()` reports `'17000'` while it is held.
 - **Timeout.** A device timeout is always written: `duration_s`, or 600 s if you don't give one. When it expires the aGate stops the dispatch. `duration_s` also starts the library's software timeout, as a second stop.
 - **Release.** 0 W or `reset_control_state()` puts all six registers back at rest, also after a device timeout (which clears only the enable).
 - **One backend at a time.** A 17000 command turns Model 704 control off first, and a Model 704 command turns 17000 dispatch off first.
