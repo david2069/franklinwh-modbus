@@ -129,8 +129,9 @@ def _checked_tcp_read(client, stats, addr, count, op=3):
 
 def _echo_addr_ok(echo: bytes, addr) -> bool:
     """The address a write reply echoes: the requested one, or, for 40000 and up,
-    the requested one minus 40000. The aGate echoes 40318 as 318 (V12R02B65D00,
-    measured 2026-12-14, #191); the transaction ID already ties the reply to the request.
+    the requested one minus 40000 (firmware_quirks pdu_40000_write_response_address, #107):
+    the aGate echoes 40318 as 318 (V12R02B65D00, measured
+    2026-12-14, #191); the transaction ID already ties the reply to the request.
     """
     got, addr = struct.unpack('>H', echo)[0], int(addr)
     return got == addr or (addr >= 40000 and got == addr - 40000)
