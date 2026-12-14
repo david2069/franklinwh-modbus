@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-14
+
+> **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.20.0`.
+>
+> - **Late replies (#191):** a reply that arrives after its read timed out is no longer taken as the next read's answer (garbled values such as W_SF 30066). Requests carry their own transaction ID.
+> - **`dispatch_source()` (#197):** says which path is forcing the battery, M704 or the 17000 block. During a 17000 dispatch M704 reads all zeros.
+> - **`charge_paths()` (#194):** what the firmware record says about each charge path; the record is keyed on M1 model and firmware.
+> - **`--ns` on V10 (#193):** still says the firmware is below the dispatch floor when the 17000 block is refused.
+
 ### Added
 - **`dispatch_source()` (#197)** reports which path is forcing the battery: `'sunspec'` (M704 `WSetEna` = 1), `'17000'` (17022 = 1), `'both'`, `None` (both read and off) or `'unknown'` (a path that reads off couldn't be read, e.g. V10 refuses the 17000 block). Also mode, watts and target SoC of the active path, the raw M704 and 17022–17027 values, and 15016 with its inferred status. During a 17000 dispatch M704 reads all zeros (one site, V12R02B65D00), so an M704 check alone misses it. Read-only; it names no cause.
 - **`charge_paths(firmware, model=None)` (#194)** reports what the firmware record says about each way to charge the battery. For Model 704, a negative WSet: refused, accepted or untested. On V12 it is refused with exception 3 (measured). For the 17000 dispatch: `dispatch_support()`. It reports and never decides. Also `ctrl.charge_paths()`.
