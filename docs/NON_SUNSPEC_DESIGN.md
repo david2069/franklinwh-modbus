@@ -24,9 +24,12 @@ The CLI, the TUI and the bridges all use these calls. None of them reads or writ
 | `dispatch_support(firmware=None)` | new | none (data only) | none |
 | `non_sunspec_points()` | new | none (data only): every point of EXTENSION_REGISTRY and the 17000 map | none |
 | `read_battery_dispatch_status()` | 0.16.0 | 17010–17014, 17022–17027 | none |
+| `dispatch_source()` | next release (#197) | M704 `WSetEna`, `WSetMod`, `WSet`, `WSetPct`; 17022–17027; 15016 | none |
 | `send_command(cmd, backend='17000', target_soc=, duration_s=)` | 0.16.0 | 17022–17027 read-back; M704 `WSetEna` | 17022–17027; M704 `WSetEna = 0` |
 | `send_command(BatteryCommand(0), backend='17000')` | 0.16.0 | 17022–17027 | release (§2.4) |
 | `reset_control_state()` | 0.16.0 | M704, 17022–17027 | releases whichever backend is on |
+
+`dispatch_source()` (#197) says which path is forcing the battery. During a 17000 dispatch M704 reads `WSetEna`, `WSetMod`, `WSet`, `WSetPct` = 0, 0, 0, 0 (one site, V12R02B65D00, 2026-12-14), so a check on M704 alone misses it. After the device timeout only 17022 returns to 0, so the 17000 path is keyed on 17022. If a path that reads off couldn't be read (V10 refuses the 17000 block), `kind` is `'unknown'`, never `None`. The library names no cause: 15016 is returned raw with its inferred status (6 = "Dispatch (inferred)"), and calling a dispatch VPP or another controller is the client's decision.
 
 ### 1.1 `read_non_sunspec()`
 
@@ -266,9 +269,10 @@ Each bridge designs its own HTTP endpoints and UI. This table only says which li
 | DC bridge, Control › Modbus › **Extensions** section (#1167): shown or hidden | `dispatch_support(Vr)["at_or_above_floor"]` |
 | DC bridge, same section: Charge / Discharge / Standby | `send_command(..., backend='17000', target_soc=, duration_s=)` |
 | DC bridge, same section: status | `read_battery_dispatch_status()` or `read_non_sunspec()["dispatch"]` |
+| Any bridge: Force shown for either path (M704 or 17000) | `dispatch_source()["kind"]`: `'sunspec'`, `'17000'`, `'both'`, `None` or `'unknown'` |
 | Any bridge: battery metrics or count card, Explorer | `read_non_sunspec()["battery"]` (and `["other"]` for Explorer) |
 
-`dispatch_support()` and `read_non_sunspec()` are new, so a bridge needs the release that includes them (0.19.0). Everything else is in 0.16.0 and later.
+`dispatch_support()` and `read_non_sunspec()` are new, so a bridge needs the release that includes them (0.19.0). `dispatch_source()` needs the release after 0.19.0. Everything else is in 0.16.0 and later.
 
 ---
 
