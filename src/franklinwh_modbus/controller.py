@@ -2274,6 +2274,102 @@ class FranklinWHController:
             'battery_state_name': self.DISP_BATTERY_STATES.get(r[17014], f'Unknown({r[17014]})'),
         }
 
+    @_io
+    def dispatch_source(self) -> Dict[str, Any]:
+        """Which control path is forcing the battery: Model 704 or the 17000 block (#197).
+
+        Read-only. Reads M704 (WSetEna, WSetMod, WSet, WSetPct), 17022-17027
+        and 15016. Measured on one site (V12R02B65D00, 2026-12-14): during a
+        17000 dispatch M704 reads [0, 0, 0, 0], so a WSet check alone misses
+        it; after the device timeout only 17022 returns to 0, so 'enabled'
+        keys on 17022 and 17023-17027 may hold the last command.
+
+        Returns:
+            kind: 'sunspec' (WSetEna = 1), '17000' (17022 = 1), 'both',
+                None (both read and both off) or 'unknown' (a path that is
+                off could not be read, e.g. a firmware that refuses 17000).
+            mode ('charge' / 'discharge' / None), w (watts, magnitude) and
+                target_soc_pct (17000 only): of the active path; of the M704
+                path when both are on.
+            sunspec: {enabled, mode (WSetMod raw), w, pct} in the device sign
+                (positive = discharge), or None if M704 was not read.
+            '17000': {enabled, mode, mode_name, w, target_soc_pct, timeout_s},
+                or None if the block was not read.
+            status_15016: {value, symbol, status} or None. 6 reads
+                'Dispatch (inferred)'; the library does not name the sender.
+            errors: what failed to read, by part.
+        The library reports; naming the cause (VPP, another controller) is
+        the client's decision.
+        """
+        from .constants import EXTENSION_REGISTRY
+        errors: Dict[str, str] = {}
+        sunspec = None
+        try:
+            m704 = self.get_model(704)
+            if not m704:
+                raise ConnectionError("Model 704 not available")
+            m704.read()
+            w_sf = self._get_scale_factor(m704, 'WSet_SF')
+            pct_sf = self._get_scale_factor(m704, 'WSetPct_SF')
+            sunspec = {
+                'enabled': m704.WSetEna.value == 1,
+                'mode': m704.WSetMod.value,
+                'w': (m704.WSet.value or 0) * 10 ** w_sf,
+                'pct': (m704.WSetPct.value or 0) * 10 ** pct_sf,
+            }
+        except Exception as e:
+            errors['m704'] = str(e)
+        disp = None
+        try:
+            r = self.read_register_ranges([(self.DISP_ENA, 6)])
+            tm = (r[17025] << 16) | r[17026]
+            disp = {
+                'enabled': r[17022] == 1,
+                'mode': r[17023],
+                'mode_name': self.DISP_MODES.get(r[17023], f'Unknown({r[17023]})'),
+                'w': r[17024],
+                'target_soc_pct': r[17027] / 10,
+                'timeout_s': None if tm == 0xFFFFFFFF else tm,
+            }
+        except Exception as e:
+            errors['17000'] = str(e)
+        status = None
+        try:
+            v = self.read_registers(15016, 1)[0]
+            p = EXTENSION_REGISTRY[15016]
+            status = {'value': v, 'symbol': p['symbols'].get(v), 'status': p['status']}
+        except Exception as e:
+            errors['15016'] = str(e)
+
+        s_on = sunspec['enabled'] if sunspec else None
+        d_on = disp['enabled'] if disp else None
+        if s_on and d_on:
+            kind = 'both'
+        elif s_on:
+            kind = 'sunspec'
+        elif d_on:
+            kind = '17000'
+        elif s_on is False and d_on is False:
+            kind = None
+        else:
+            kind = 'unknown'
+        mode = w = target = None
+        if s_on:
+            if sunspec['mode'] == 1:
+                signed = sunspec['w']
+            else:
+                signed = sunspec['pct'] / 100 * (self.RATED_MAX_DISCHARGE_W if sunspec['pct'] > 0
+                                                 else self.RATED_MAX_CHARGE_W)
+            mode = 'discharge' if signed > 0 else 'charge' if signed < 0 else None
+            w = abs(signed)
+        elif d_on:
+            mode = {1: 'charge', 2: 'discharge'}.get(disp['mode'])
+            w, target = disp['w'], disp['target_soc_pct']
+        if not errors:
+            self._record_io_success()
+        return {'kind': kind, 'mode': mode, 'w': w, 'target_soc_pct': target,
+                'sunspec': sunspec, '17000': disp, 'status_15016': status, 'errors': errors}
+
     # Non-SunSpec view (#188). Blocks are read one at a time so a block the
     # firmware refuses doesn't hide the others: (name, first, end exclusive).
     NON_SUNSPEC_BLOCKS = (('extension', 15000, 15044), ('155xx', 15500, 15514),
