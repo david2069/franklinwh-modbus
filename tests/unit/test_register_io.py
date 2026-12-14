@@ -7,6 +7,7 @@ import json
 import socketserver
 import struct
 import threading
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -35,9 +36,19 @@ class _Handler(socketserver.BaseRequestHandler):
             func, addr, count = struct.unpack('>BHH', pdu[:5])
             with srv.stats_lock:
                 srv.requests.append((func, addr, count))
+                srv.tids.append(tid)
             if func in (6, 16):
                 self._write(srv, func, addr, count, pdu)
                 continue
+            if addr in srv.delay:
+                time.sleep(srv.delay[addr])   # a late reply (#191)
+            if addr in srv.cut_frame:
+                # Half a reply, then nothing: the stream is cut part-way (#191)
+                self.request.sendall(struct.pack('>HHH', tid, 0, 9)[:5])
+                continue
+            if srv.stale_frame:
+                # An unanswered earlier request's reply, ahead of this one (#191)
+                self.request.sendall(struct.pack('>HHHBBBH', (tid - 1) & 0xFFFF, 0, 5, unit, 3, 2, 0x7572))
             regs = [srv.registers.get(a) for a in range(addr, addr + count)]
             if func not in (3, 4):
                 body = struct.pack('>BB', func | 0x80, 1)
@@ -63,6 +74,8 @@ class _Handler(socketserver.BaseRequestHandler):
                 if addr + i not in srv.ignore_writes:
                     srv.registers[addr + i] = v
             body = pdu[:5]
+            if srv.echo_addr:
+                body = body[:1] + struct.pack('>H', srv.echo_addr(addr)) + body[3:]
         tid, unit = self._hdr
         self.request.sendall(struct.pack('>HHHB', tid, 0, len(body) + 1, unit) + body)
 
@@ -95,6 +108,11 @@ def server():
     srv.writes = []
     srv.refuse_writes = set()   # addresses answered with exception 3
     srv.ignore_writes = set()   # addresses that accept a write but keep their value
+    srv.delay = {}              # address -> seconds before the reply (#191)
+    srv.tids = []
+    srv.cut_frame = set()       # addresses answered with half a header (#191)
+    srv.stale_frame = False     # send a reply with the wrong transaction ID first (#191)
+    srv.echo_addr = None        # address -> address echoed in a write reply (#191)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     yield srv

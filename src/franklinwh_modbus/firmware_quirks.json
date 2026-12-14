@@ -327,9 +327,21 @@
           "refs": [
             "david2069/franklinwh-modbus#107"
           ]
+        },
+        {
+          "firmware": "V12R02B65D00",
+          "value": "write applied; FC06 and FC16 responses echo the base-0 address (40318 -> 318)",
+          "status": "measured",
+          "date": "2026-12-14",
+          "site_count": 1,
+          "refs": [
+            "david2069/franklinwh-modbus#192"
+          ]
         }
       ],
-      "library_handling": {}
+      "library_handling": {
+        "franklinwh-modbus": "From #191: a write reply is matched by transaction ID; the echoed address may be the requested one or, from 40000 up, that less 40000."
+      }
     },
     "ext_15509_tou_reserve": {
       "point": "Extension register 15509 (uint16, %)",

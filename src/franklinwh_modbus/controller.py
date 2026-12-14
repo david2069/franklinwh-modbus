@@ -36,6 +36,127 @@ except ImportError:
     class ModbusClientException(ModbusClientError): pass
     class ModbusClientTimeout(ModbusClientError): pass
 
+# A reply is matched to its request by transaction ID; at most this many
+# replies to earlier requests are dropped before giving up (#191)
+_MAX_STALE_REPLIES = 8
+
+
+class _MidFrame(Exception):
+    """The connection failed part-way through a reply frame (#191)."""
+
+
+def _recv_exact(sock, n: int, frame_started: bool) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        try:
+            chunk = sock.recv(n - len(buf))
+        except TimeoutError as e:
+            if frame_started or buf:
+                raise _MidFrame(f'timed out part-way through a reply: {e}') from e
+            raise
+        if not chunk:
+            raise _MidFrame('connection closed by the aGate')
+        buf += chunk
+    return bytes(buf)
+
+
+def _exchange(client, stats, pdu: bytes, what: str) -> bytes:
+    """Send one request PDU and return the reply PDU with the same transaction ID (#191).
+
+    pysunspec2 sends transaction ID 0 and takes whatever reply comes next, so a
+    late reply to a timed-out request became the answer to the next request
+    (scale factors read as ASCII, counters with a stray word). This numbers each
+    request and drops replies to earlier ones.
+
+    A clean timeout (no byte of a reply read) keeps the socket: the late reply
+    is dropped when it arrives, and the aGate, which serves one session at a
+    time, is not asked for a new one. A timeout part-way through a frame, a
+    closed connection or a malformed frame closes the socket, since the stream
+    can no longer be split into frames.
+    """
+    client._fwh_tid = (getattr(client, '_fwh_tid', 0) % 0xFFFF) + 1
+    tid = client._fwh_tid
+    req = struct.pack('>HHHB', tid, 0, len(pdu) + 1, int(client.slave_id)) + pdu
+    try:
+        if client.trace_func:
+            client.trace_func('> ' + req.hex().upper())
+        try:
+            client.socket.sendall(req)
+        except Exception as e:
+            raise ModbusClientError(f'Socket write error: {e}')
+        for _ in range(_MAX_STALE_REPLIES + 1):
+            rtid, _proto, length = struct.unpack('>HHH', _recv_exact(client.socket, 6, False))
+            if not 3 <= length <= 254:
+                raise _MidFrame(f'{what}: invalid reply length {length}')
+            body = _recv_exact(client.socket, length, True)[1:]    # drop the unit ID
+            if client.trace_func:
+                client.trace_func('< ' + body.hex().upper())
+            if rtid == tid:
+                return body
+            stats['stale_replies'] += 1
+            logger.debug(f"Dropped a reply to an earlier request (transaction {rtid}, "
+                         f"expected {tid}) before {what}")
+        raise ModbusClientError(f'{what}: no reply with transaction {tid}')
+    except _MidFrame as e:
+        client.disconnect()
+        raise ModbusClientError(f'{what}: {e}') from e
+    except TimeoutError:
+        raise                       # clean: read() turns it into ModbusClientTimeout
+    except Exception:
+        client.disconnect()
+        raise
+
+
+def _reply_matches(client, body: bytes, func: int, expect: bytes, exc_text: str, what: str) -> bytes:
+    """Raise for an exception reply or one that does not answer this request."""
+    if len(body) >= 2 and body[0] == (func | 0x80):
+        raise ModbusClientException(exc_text % body[1])
+    if body[0] != func or not expect(body):
+        client.disconnect()
+        raise ModbusClientError(f'{what}: reply does not match the request '
+                                f'(function {body[0]}, {len(body) - 1} bytes)')
+    return body
+
+
+def _checked_tcp_read(client, stats, addr, count, op=3):
+    """ModbusClientTCP._read, with the reply matched to the request (#191)."""
+    what = f'read {addr} x{count}'
+    body = _exchange(client, stats, struct.pack('>BHH', op, int(addr), int(count)), what)
+    _reply_matches(client, body, op, lambda b: len(b) == 2 + count * 2 and b[1] == count * 2,
+                   'Modbus exception %d: addr: ' + f'{addr} count: {count}', what)
+    return body[2:]
+
+
+def _echo_addr_ok(echo: bytes, addr) -> bool:
+    """The address a write reply echoes: the requested one, or, for 40000 and up,
+    the requested one minus 40000 (firmware_quirks pdu_40000_write_response_address, #107):
+    the aGate echoes 40318 as 318 (V12R02B65D00, measured
+    2026-12-14, #191); the transaction ID already ties the reply to the request.
+    """
+    got, addr = struct.unpack('>H', echo)[0], int(addr)
+    return got == addr or (addr >= 40000 and got == addr - 40000)
+
+
+def _checked_tcp_write(client, stats, addr, data):
+    """ModbusClientTCP._write (FC16), with the reply matched to the request (#191)."""
+    n = len(data) // 2
+    what = f'write {addr} x{n}'
+    body = _exchange(client, stats, struct.pack('>BHHB', 16, int(addr), n, len(data)) + bytes(data), what)
+    _reply_matches(client, body, 16,
+                   lambda b: len(b) == 5 and _echo_addr_ok(b[1:3], addr) and b[3:5] == struct.pack('>H', n),
+                   'Modbus exception: %d', what)
+
+
+def _checked_tcp_write_single(client, stats, addr, data):
+    """ModbusClientTCP._write_single (FC06), with the reply matched to the request (#191)."""
+    what = f'write {addr} x1'
+    pdu = struct.pack('>BH', 6, int(addr)) + bytes(data)
+    body = _exchange(client, stats, pdu, what)
+    _reply_matches(client, body, 6,
+                   lambda b: len(b) == len(pdu) and _echo_addr_ok(b[1:3], addr) and b[3:] == pdu[3:],
+                   'Modbus exception: %d', what)
+
+
 # Cloud API availability flag
 CLOUD_API_AVAILABLE = False
 
@@ -60,7 +181,8 @@ def _io(method):
     def wrapper(self, *args, **kwargs):
         with self._io_lock:
             self._io_depth += 1
-            if self._io_depth == 1 and not self.persistent:
+            if self._io_depth == 1:
+                # Also when persistent: a failed request closes the socket (#191)
                 self._open_socket()
             try:
                 return method(self, *args, **kwargs)
@@ -197,7 +319,7 @@ class FranklinWHController:
         # TCP accounting for callers that budget connections to the aGate (#180)
         self._link_stats: Dict[str, int] = dict.fromkeys(
             ('connect_attempts', 'connections_opened', 'connect_failures',
-             'timeouts', 'reconnects'), 0)
+             'timeouts', 'reconnects', 'stale_replies'), 0)
         # The last write that raised, so a refusal can be logged with its frame (#114 A4)
         self._failed_write: Optional[Tuple[int, bytes]] = None
         # Opt-in record of every write and the aGate's reply (#124).
@@ -683,6 +805,9 @@ class FranklinWHController:
             self._partial_failures[model] = now
         else:
             logger.debug(f"Could not read {name}: {error}")
+        # A request that failed part-way through a reply closed the socket
+        # (#191); reopen it so the rest of this call shares one connection
+        self._open_socket()
     
     def _record_partial_success(self, model: str):
         """Log once when a model that was failing reads again."""
@@ -729,7 +854,7 @@ class FranklinWHController:
         self.dev.write = write
 
     def _track_connections(self):
-        """Count TCP connects and timeouts on the pysunspec2 client (#180)."""
+        """Count TCP connects and timeouts on the pysunspec2 client (#180); guard replies (#191)."""
         client = self.dev.client
         stats = self._link_stats
         client_connect, client_read, client_write = client.connect, client.read, client.write
@@ -756,6 +881,10 @@ class FranklinWHController:
         client.connect = connect
         client.read = timed(client_read)
         client.write = timed(client_write)
+        # Match every reply to its request by transaction ID (#191)
+        client._read = functools.partial(_checked_tcp_read, client, stats)
+        client._write = functools.partial(_checked_tcp_write, client, stats)
+        client._write_single = functools.partial(_checked_tcp_write_single, client, stats)
 
     def link_stats(self) -> Dict[str, int]:
         """TCP counters since the controller was created (#180).
@@ -763,7 +892,8 @@ class FranklinWHController:
         connect_attempts, connections_opened and connect_failures count TCP
         connects to the aGate (the scan's included); timeouts counts requests
         with no reply in time; reconnects counts reconnect() calls, each a
-        rescan. Policy (budgets, back-off) is the caller's.
+        rescan; stale_replies counts replies dropped because they answered an
+        earlier request (#191). Policy (budgets, back-off) is the caller's.
         """
         return dict(self._link_stats)
 
@@ -872,8 +1002,7 @@ class FranklinWHController:
                     if self.reconnect():
                         logger.info("Reconnected, retrying operation...")
                         continue
-                    else:
-                        logger.error("Reconnection failed")
+                    # reconnect() has logged the failure with its cause (#191)
                 raise
         return operation()
     
