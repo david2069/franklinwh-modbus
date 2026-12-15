@@ -132,3 +132,67 @@ def test_failed_scan_closes_its_socket():
     with _use_device(c, dev):
         assert c.connect() is False
     dev.client.disconnect.assert_called()
+
+
+# #201: connect() is one TCP connection; disconnect() never opens one
+
+def _counting_device():
+    dev = _fake_device()
+    dev.client.connect.side_effect = lambda *a: setattr(dev.client, 'socket', object())
+    dev.client.disconnect.side_effect = lambda *a: setattr(dev.client, 'socket', None)
+    dev.connects = dev.client.connect    # _track_connections() wraps client.connect
+    return dev
+
+
+@pytest.mark.parametrize('persistent', [True, False])
+def test_connect_is_one_connection(persistent):
+    c = _bare_ctrl()
+    c.persistent = persistent
+    c.dev = None
+    dev = _counting_device()
+    with _use_device(c, dev), patch.object(c, 'discover_ratings'), patch.object(c, '_check_orphaned_vpp'):
+        assert c.connect() is True
+    assert dev.connects.call_count == 1
+    dev.scan.assert_called_once_with(connect=False)
+    assert (dev.client.socket is not None) is persistent
+
+
+def test_connect_sets_the_base_address_list_not_progress():
+    c = _bare_ctrl()
+    c.dev = None
+    c.base_address = 40000
+    dev = _counting_device()
+    dev.base_addr_list = [40000, 0, 50000]
+    with _use_device(c, dev), patch.object(c, 'discover_ratings'), patch.object(c, '_check_orphaned_vpp'):
+        assert c.connect() is True
+    assert dev.base_addr_list == [40000, 0, 50000]
+    c.base_address = 50000
+    dev2 = _counting_device()
+    dev2.base_addr_list = [40000, 0, 50000]
+    with _use_device(c, dev2), patch.object(c, 'discover_ratings'), patch.object(c, '_check_orphaned_vpp'):
+        assert c.connect() is True
+    assert dev2.base_addr_list == [50000, 40000, 0]
+
+
+def test_connect_reads_reuse_the_one_connection():
+    # the reads inside connect() run on the scan's socket
+    c = _bare_ctrl()
+    c.persistent = False
+    c.dev = None
+    dev = _counting_device()
+    seen = []
+    with _use_device(c, dev), \
+            patch.object(c, 'discover_ratings', side_effect=lambda: seen.append(dev.client.socket)), \
+            patch.object(c, '_check_orphaned_vpp', side_effect=lambda: seen.append(dev.client.socket)):
+        assert c.connect() is True
+    assert all(s is not None for s in seen) and dev.connects.call_count == 1
+
+
+@pytest.mark.parametrize('persistent', [True, False])
+def test_disconnect_does_not_open_a_socket(server, persistent):
+    ctrl = _ctrl(server, persistent=persistent)
+    ctrl.read_registers(15507, 1)
+    ctrl.dev.client.disconnect()          # closed, e.g. by a failed request
+    ctrl.disconnect()
+    assert server.connections == 1
+    assert ctrl.link_stats()['connect_attempts'] == 1

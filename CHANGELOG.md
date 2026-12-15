@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Extra TCP connections (#201).** `connect()` made 3 connections: pysunspec2's `scan()` takes no base address, so the library's fallback passed it as `progress`, which connected, failed, and was followed by a second scan; then the shared socket opened a third. `connect()` now sets `base_addr_list` and scans on one shared socket. `disconnect()` no longer opens a socket just to close it (a regression from #191). The aGate serves one Modbus TCP client at a time, so each extra connection could block another client.
+
 ### Documentation
 - **17000 dispatch at the target SoC.** On V12R02B65D00 the battery stops charging at the target, but the dispatch stays on and the battery is held idle until the device timeout. Recorded in `firmware_quirks.json` (`disp_battery_dispatch`) and `docs/BATTERY_DISPATCH_17000.md`. The library does not release at the target. One run, from [DC bridge #1223](https://github.com/david2069/franklinwh-direct-connect-bridge/issues/1223).
 

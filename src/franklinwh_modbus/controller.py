@@ -355,7 +355,21 @@ class FranklinWHController:
         
     @_io
     def connect(self) -> bool:
-        """Connect and scan for models."""
+        """Connect and scan for models: one TCP connection (#201).
+
+        The scan runs on the shared socket. With persistent=False it is closed
+        when connect() returns; with persistent=True it stays open.
+        """
+        with self._io_lock:
+            self._io_depth += 1
+            try:
+                return self._connect()
+            finally:
+                self._io_depth -= 1
+                if self._io_depth == 0 and not self.persistent:
+                    self._close_socket()
+
+    def _connect(self) -> bool:
         try:
             # A second connect() must not leave the first client's socket open (#180 M2)
             self.disconnect()
@@ -368,54 +382,49 @@ class FranklinWHController:
             )
             self._track_writes()
             self._track_connections()
-            
-            logger.debug(f"Scanning for SunSpec models (base_addr={self.base_address})...")
-            # Try different parameter names for scan method (matching reader.py logic)
-            try:
-                self.dev.scan(base_addr=self.base_address)
-            except TypeError:
-                try:
-                    self.dev.scan(self.base_address)
-                except TypeError:
-                    try:
-                        self.dev.scan(address=self.base_address)
-                    except TypeError:
-                        self.dev.scan()
-            
+
+            # pysunspec2's scan() takes no base address: it tries base_addr_list.
+            # 0 means auto (its default order). Passing the address to scan() put
+            # it in `progress`, which cost a failed scan and two connects (#201).
+            if self.base_address:
+                defaults = list(getattr(self.dev, 'base_addr_list', None) or [40000, 0, 50000])
+                self.dev.base_addr_list = [self.base_address] + [a for a in defaults
+                                                                 if a != self.base_address]
+            logger.debug(f"Scanning for SunSpec models (base_addr={self.base_address or 'auto'})...")
+            # Scan on the shared socket, so connect() is one TCP connection (#201)
+            self.dev.client.connect()
+            self.dev.scan(connect=False)
+
             self.models = {
-                int(k) if str(k).isdigit() else k: v 
+                int(k) if str(k).isdigit() else k: v
                 for k, v in self.dev.models.items()
             }
-            # scan() closes its socket when done; open the shared one now (#134).
-            # With persistent=False the outermost call closes it again.
-            self._open_socket()
-            
+
             numeric_models = [k for k in self.models.keys() if isinstance(k, int)]
             logger.debug(f"Found models: {sorted(numeric_models)}")
-            
+
             # Verify critical models exist
             required = [704, 713, 701]  # Control, Battery, Grid
             missing = [m for m in required if m not in self.models]
             if missing:
                 logger.warning(f"Missing recommended models: {missing}")
-            
+
             self.discover_ratings()
-            
+
             # connect() must never write to the device. The extension
             # writability test writes 15507-15509, so it is opt-in only:
             # call test_extension_writability() explicitly.
-            
+
             # Check for orphaned VPP state from previous session
             self._check_orphaned_vpp()
-            
+
             return True
-            
+
         except Exception as e:
             logger.error(f"Connection failed: {e}")
-            # scan() skips its own disconnect when it raises (#180 M3)
             self._close_socket()
             return False
-    
+
     def _check_orphaned_vpp(self) -> None:
         """Check if VPP control is active from a previous session.
         
@@ -603,9 +612,15 @@ class FranklinWHController:
         """Get the results of the extension write test."""
         return self._extension_write_results.copy()
     
-    @_io
     def disconnect(self):
-        """Close connection."""
+        """Close connection.
+
+        Takes the I/O lock but never opens a socket just to close it (#201).
+        """
+        with self._io_lock:
+            self._disconnect()
+
+    def _disconnect(self):
         if self.dev:
             # pysunspec2's TCP close() is a no-op; disconnect() closes the socket.
             # Without it a raw-socket read leaves the aGate's one session held (#138).
