@@ -165,7 +165,7 @@ All commands take `-i <aGate IP>`. Add `--dry-run` to any control command to see
 | `--max-charge` / `--max-discharge` | At the M702 rating | `ctrl.dispatch('charge', 'max')` | ⚠️ M704 |
 | `--standby` | 0 W, keep control | `ctrl.dispatch('standby')` | ⚠️ M704 |
 | `--stop` | Release control | `ctrl.dispatch('stop')` or `ctrl.reset_control_state()` | ⚠️ M704 |
-| `--backend 17000 --charge W` / `--discharge W` | Battery dispatch through 17022–17027 (FranklinWH does not document them); the aGate stops at `--target-soc` or after `--duration` (default 600 s). [Battery Dispatch (17000)](BATTERY_DISPATCH_17000.md) | `send_command(cmd, backend='17000', target_soc=PCT, duration_s=S)` | ⚠️ 17022–17027 |
+| `--backend 17000 --charge W` / `--discharge W` | Battery dispatch through 17022–17027 (FranklinWH does not document them); the aGate stops at `--target-soc` and holds the battery idle until `--duration` (default 600 s) ends the dispatch. [Battery Dispatch (17000)](BATTERY_DISPATCH_17000.md) | `send_command(cmd, backend='17000', target_soc=PCT, duration_s=S)` | ⚠️ 17022–17027 |
 | `--dispatch-status` | The 17000 dispatch block and battery state (`--json` too) | `ctrl.read_battery_dispatch_status()` | No |
 | `--revert SECONDS` | Software timer that releases control | `send_command(cmd, duration_s=S)`; see the warning in §5 | ⚠️ M704 |
 | `--target-soc-auto PCT` | Stop when SoC reaches PCT | `ctrl.dispatch('charge', W, target_soc=PCT, blocking=True)` | ⚠️ M704 |
