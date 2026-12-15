@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-16
+
+> **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.20.1`.
+>
+> - **One connection per `connect()` (#201):** `connect()` opened 3 TCP connections and `disconnect()` opened one; now 1 and 0. Checked on the aGate.
+
 ### Fixed
 - **Extra TCP connections (#201).** `connect()` made 3 connections: pysunspec2's `scan()` takes no base address, so the library's fallback passed it as `progress`, which connected, failed, and was followed by a second scan; then the shared socket opened a third. `connect()` now sets `base_addr_list` and scans on one shared socket. `disconnect()` no longer opens a socket just to close it (a regression from #191). The aGate serves one Modbus TCP client at a time, so each extra connection could block another client.
 
