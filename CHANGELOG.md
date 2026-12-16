@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- The two hardware screen captures in `docs/NON_SUNSPEC_DESIGN.md` §5, taken on the reference aGate with 0.20.1: a 17000 charge of 1000 W to 95 % and the screen after `r` (release).
+
 ## [0.20.1] - 2026-12-16
 
 > **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.20.1`.
