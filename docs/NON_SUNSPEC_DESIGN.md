@@ -286,11 +286,13 @@ Captures go in `docs/images/non-sunspec/`. They are made from the gateway emulat
 | `cli-non-sunspec-detail.png` | `--detail`, with the Other section | G1 ✓ |
 | `tui-panel-idle.png` | Panel open, SunSpec path, no dispatch | G1 ✓ |
 | `tui-backend-17000.png` | Header showing `Non-SunSpec` after `b` | G1 ✓ |
-| `tui-dispatch-charge.png` | Charge 1000 W → 95 %, battery responding | **G2** (the emulator stores writes the aGate would drop; see #1167) |
+| `tui-dispatch-charge.png` | Charge 1000 W → 95 %, battery responding | G2 ✓ (the emulator stores writes the aGate would drop; see #1167) |
 | `tui-backend-refused.png` | `b` refused on firmware below the floor | G1 ✓ (V10 profile) |
-| `tui-release.png` | After `r`: Enabled no, at-rest values | G2 |
+| `tui-release.png` | After `r`: Enabled no, at-rest values | G2 ✓ |
 
-✓ = captured: the gateway emulator from its `main` (e4164f3), with franklinwh-modbus 0.19.0 from PyPI. The serial in the TUI header is the emulator's made-up one. The two G2 captures wait for the aGate run.
+✓ = captured: the gateway emulator from its `main` (e4164f3), with franklinwh-modbus 0.19.0 from PyPI. The serial in the TUI header is the emulator's made-up one.
+
+G2 ✓ = captured on the reference aGate (V12R02B65D00) on 2026-12-16, with franklinwh-modbus 0.20.1 from PyPI: a 17000 charge of 1000 W to 95 % for about 70 s, then `r`. The battery read −1000 W within 11 s. The serial is masked and the IP is not shown; the power and SoC values are the site's own at the time.
 
 ![--ns](images/non-sunspec/cli-non-sunspec.png)
 
@@ -301,6 +303,10 @@ Captures go in `docs/images/non-sunspec/`. They are made from the gateway emulat
 ![TUI 17000 path](images/non-sunspec/tui-backend-17000.png)
 
 ![TUI b refused on V10](images/non-sunspec/tui-backend-refused.png)
+
+![TUI 17000 charge on the aGate](images/non-sunspec/tui-dispatch-charge.png)
+
+![TUI after r on the aGate](images/non-sunspec/tui-release.png)
 
 Logs from each capture run are saved in `tests/results/`.
 
