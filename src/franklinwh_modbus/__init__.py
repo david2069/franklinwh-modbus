@@ -16,7 +16,7 @@ Example usage:
     vmc.run_continuous(duration_seconds=3600)
 """
 
-__version__ = '0.20.1'
+__version__ = '0.20.2'
 
 from .types import (
     ControlMode,

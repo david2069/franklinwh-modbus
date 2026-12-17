@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-17
+
+> **No breaking changes.** Bridges and other consumers need their own pin move to `franklinwh-modbus==0.20.2`.
+>
+> - **Slow replies (#205):** a timed-out read is retried once on the same connection, and `reconnect()` keeps the scanned models instead of rescanning. On the gateway emulator, with 15 % of replies late, reconnects fell from 174 to 9 and read errors from 59 to 5. On the aGate, a 10-minute read-only soak had 0 errors and 2 connections.
+
 ### Fixed
 - **A slow reply no longer costs a reconnect and full rescan (#205).** Since #191 a late reply is matched by transaction ID and dropped, but a read timeout still made `_with_retry()` reconnect and rescan every model. A clean timeout (no reply, socket still open) is now retried once on the same socket; a second failure, or a closed socket, reconnects as before. `read_registers()` does the same. `reconnect()` now reopens the session and keeps the scanned models: one TCP connection and no reads. Before, it rescanned every model, and on a link with slow replies the rescan itself timed out, so the controller never recovered (gateway emulator: 0 of 168 reconnects succeeded). `reconnect(rescan=True)` still rescans, as does `connect()`; a reconnect with no scanned models, or whose reopen fails, rescans on one shared socket. If the aGate has stopped answering on the session, a call now waits one extra timeout before it reconnects.
 
