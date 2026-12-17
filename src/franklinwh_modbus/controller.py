@@ -107,6 +107,20 @@ def _exchange(client, stats, pdu: bytes, what: str) -> bytes:
         raise
 
 
+def _is_timeout(e: BaseException) -> bool:
+    """A clean timeout: no reply in time, possibly wrapped with `raise ... from` (#205).
+
+    Follows __cause__ only: __context__ can hold an earlier, unrelated timeout.
+    """
+    for _ in range(5):
+        if e is None:
+            return False
+        if isinstance(e, (ModbusClientTimeout, TimeoutError)):
+            return True
+        e = e.__cause__
+    return False
+
+
 def _reply_matches(client, body: bytes, func: int, expect: bytes, exc_text: str, what: str) -> bytes:
     """Raise for an exception reply or one that does not answer this request."""
     if len(body) >= 2 and body[0] == (func | 0x80):
@@ -374,31 +388,7 @@ class FranklinWHController:
             # A second connect() must not leave the first client's socket open (#180 M2)
             self.disconnect()
             logger.debug(f"Connecting to {self.ip_address}:{self.port} (unit {self.unit_id})")
-            self.dev = SunSpecModbusClientDeviceTCP(
-                slave_id=self.unit_id,
-                ipaddr=self.ip_address,
-                ipport=self.port,
-                timeout=self.timeout,
-            )
-            self._track_writes()
-            self._track_connections()
-
-            # pysunspec2's scan() takes no base address: it tries base_addr_list.
-            # 0 means auto (its default order). Passing the address to scan() put
-            # it in `progress`, which cost a failed scan and two connects (#201).
-            if self.base_address:
-                defaults = list(getattr(self.dev, 'base_addr_list', None) or [40000, 0, 50000])
-                self.dev.base_addr_list = [self.base_address] + [a for a in defaults
-                                                                 if a != self.base_address]
-            logger.debug(f"Scanning for SunSpec models (base_addr={self.base_address or 'auto'})...")
-            # Scan on the shared socket, so connect() is one TCP connection (#201)
-            self.dev.client.connect()
-            self.dev.scan(connect=False)
-
-            self.models = {
-                int(k) if str(k).isdigit() else k: v
-                for k, v in self.dev.models.items()
-            }
+            self._scan_new_device()
 
             numeric_models = [k for k in self.models.keys() if isinstance(k, int)]
             logger.debug(f"Found models: {sorted(numeric_models)}")
@@ -424,6 +414,38 @@ class FranklinWHController:
             logger.error(f"Connection failed: {e}")
             self._close_socket()
             return False
+
+    def _scan_new_device(self):
+        """Create the pysunspec2 device and scan it on one shared socket (#201, #205).
+
+        Used by connect() and reconnect(), so each is one TCP connection.
+        """
+        self.dev = SunSpecModbusClientDeviceTCP(
+            slave_id=self.unit_id,
+            ipaddr=self.ip_address,
+            ipport=self.port,
+            timeout=self.timeout,
+        )
+        self._track_writes()
+        self._track_connections()
+        # pysunspec2's scan() takes no base address: it tries base_addr_list.
+        # 0 means auto (its default order). Passing the address to scan() put
+        # it in `progress`, which cost a failed scan and two connects (#201).
+        if self.base_address:
+            defaults = list(getattr(self.dev, 'base_addr_list', None) or [40000, 0, 50000])
+            self.dev.base_addr_list = [self.base_address] + [a for a in defaults
+                                                             if a != self.base_address]
+        logger.debug(f"Scanning for SunSpec models (base_addr={self.base_address or 'auto'})...")
+        self.dev.client.connect()
+        self.dev.scan(connect=False)
+        self.models = {
+            int(k) if str(k).isdigit() else k: v
+            for k, v in self.dev.models.items()
+        }
+
+    def _socket_open(self) -> bool:
+        client = getattr(self.dev, 'client', None) if self.dev else None
+        return getattr(client, 'socket', None) is not None
 
     def _check_orphaned_vpp(self) -> None:
         """Check if VPP control is active from a previous session.
@@ -666,7 +688,8 @@ class FranklinWHController:
         Raises ModbusExceptionError (with .code) when the aGate answers with
         an exception, and ModbusIOError when there is no usable reply. After a
         socket error it reconnects and retries once: the aGate drops a session
-        that has been idle for about 10 s. Does not update the link-health
+        that has been idle for about 10 s. After a clean timeout it retries once
+        on the same socket (#205). Does not update the link-health
         counters (consecutive_failures, last_error) used by the status reads.
         """
         if table not in _TABLES:
@@ -676,7 +699,8 @@ class FranklinWHController:
         if self.dev is None:
             raise ModbusIOError("not connected", addr, count)
         client = self.dev.client
-        for attempt in (1, 2):
+        retried_in_place = reopened = False
+        while True:
             try:
                 data = client.read(addr, count, op=_TABLES[table])
             except ModbusClientException as e:
@@ -685,8 +709,14 @@ class FranklinWHController:
                     raise ModbusIOError(f"read {addr} x{count}: {e}", addr, count) from e
                 raise ModbusExceptionError(code, addr, count) from e
             except Exception as e:
+                if not retried_in_place and _is_timeout(e) and self._socket_open():
+                    # Clean timeout: the late reply is dropped by transaction ID (#191, #205)
+                    retried_in_place = True
+                    logger.debug(f"Read {addr} x{count} timed out; retrying on the same socket")
+                    continue
                 self._close_socket()
-                if attempt == 1:
+                if not reopened:
+                    reopened = True
                     logger.debug(f"Read {addr} x{count} failed ({e}); reconnecting once")
                     self._open_socket()
                     continue
@@ -747,36 +777,37 @@ class FranklinWHController:
             return False
     
     @_io
-    def reconnect(self) -> bool:
-        """Reconnect to the aGate."""
+    def reconnect(self, rescan: bool = False) -> bool:
+        """Reconnect to the aGate.
+
+        By default this reopens the session and keeps the scanned models: one
+        TCP connection and no reads (#205). A full rescan takes dozens of reads,
+        and on a link with slow replies one of them times out, the rescan
+        fails, and every later call rescans again without recovering (G1,
+        2026-12-17). A rescan still runs when rescan=True, when there are no
+        scanned models, or when the reopen fails. connect() always rescans.
+        """
         logger.info("Attempting to reconnect...")
+        self._link_stats['reconnects'] += 1
+        if not rescan and self.dev is not None and self.models:
+            self._close_socket()
+            time.sleep(1.0)  # Pause for the aGate to drop the old session
+            try:
+                self.dev.client.connect()
+                logger.info("Reconnected (scanned models kept)")
+                return True
+            except Exception as e:
+                logger.warning(f"Reopening the session failed ({e}); rescanning")
+
         self.disconnect()
         time.sleep(1.0)  # Longer pause for aGate to reset
-        
-        # Completely recreate the client (not just reconnect)
-        # This clears any corrupted internal state
+        # Completely recreate the client: clears any corrupted internal state
         try:
-            self.dev = SunSpecModbusClientDeviceTCP(
-                slave_id=self.unit_id,
-                ipaddr=self.ip_address,
-                ipport=self.port,
-                timeout=self.timeout,
-            )
-            self._track_writes()
-            self._track_connections()
-            self._link_stats['reconnects'] += 1
-            self.dev.scan()
-            self._open_socket()
-            
-            # Rebuild models dict
-            self.models = {
-                int(k) if str(k).isdigit() else k: v 
-                for k, v in self.dev.models.items()
-            }
-            
-            logger.info("Reconnected successfully")
+            # One TCP connection: the scan runs on the shared socket (#205, as #201)
+            self._scan_new_device()
+            logger.info("Reconnected successfully (rescanned)")
             return True
-            
+
         except Exception as e:
             logger.error(f"Reconnection failed: {e}")
             self._close_socket()  # scan() skips its own disconnect when it raises (#180 M3)
@@ -906,8 +937,8 @@ class FranklinWHController:
 
         connect_attempts, connections_opened and connect_failures count TCP
         connects to the aGate (the scan's included); timeouts counts requests
-        with no reply in time; reconnects counts reconnect() calls, each a
-        rescan; stale_replies counts replies dropped because they answered an
+        with no reply in time; reconnects counts reconnect() calls (a reopen
+        that keeps the scanned models, or a rescan; #205); stale_replies counts replies dropped because they answered an
         earlier request (#191). Policy (budgets, back-off) is the caller's.
         """
         return dict(self._link_stats)
@@ -988,8 +1019,18 @@ class FranklinWHController:
             logger.warning(f"Refused by the aGate: read -> {e}{firmware}")
 
     def _with_retry(self, operation, max_retries: int = 2):
-        """Execute operation with automatic reconnect on failure."""
-        for attempt in range(max_retries):
+        """Execute operation with automatic reconnect on failure.
+
+        A clean timeout (no reply, socket still open) is retried once on the
+        same socket first: since #191 a late reply is matched by transaction ID
+        and dropped, and the aGate serves one session at a time, so a reconnect
+        and full rescan is not needed for a slow reply (#205). A second failure,
+        or a closed socket, reconnects as before.
+        """
+        if max_retries < 1:
+            return operation()
+        attempt, retried_in_place = 0, False
+        while True:
             self._failed_write = None
             try:
                 if self.dev is None:
@@ -1011,15 +1052,19 @@ class FranklinWHController:
                     isinstance(e, (ConnectionError, OSError, ModbusClientError, ModbusIOError))
                     and not isinstance(e, ModbusExceptionError)
                 )
-                
+
+                if (not retried_in_place and _is_timeout(e) and self._socket_open()):
+                    retried_in_place = True
+                    logger.debug(f"Timed out ({e}); retrying on the same socket (#205)")
+                    continue
                 if is_connection_error and attempt < max_retries - 1:
-                    logger.warning(f"Connection issue ({e}), attempt {attempt + 1}/{max_retries}, reconnecting...")
+                    attempt += 1
+                    logger.warning(f"Connection issue ({e}), attempt {attempt}/{max_retries}, reconnecting...")
                     if self.reconnect():
                         logger.info("Reconnected, retrying operation...")
                         continue
                     # reconnect() has logged the failure with its cause (#191)
                 raise
-        return operation()
     
     def get_model(self, model_id: int):
         """Get model instance, handling list wrapper."""

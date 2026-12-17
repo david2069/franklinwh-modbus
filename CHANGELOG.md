@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A slow reply no longer costs a reconnect and full rescan (#205).** Since #191 a late reply is matched by transaction ID and dropped, but a read timeout still made `_with_retry()` reconnect and rescan every model. A clean timeout (no reply, socket still open) is now retried once on the same socket; a second failure, or a closed socket, reconnects as before. `read_registers()` does the same. `reconnect()` now reopens the session and keeps the scanned models: one TCP connection and no reads. Before, it rescanned every model, and on a link with slow replies the rescan itself timed out, so the controller never recovered (gateway emulator: 0 of 168 reconnects succeeded). `reconnect(rescan=True)` still rescans, as does `connect()`; a reconnect with no scanned models, or whose reopen fails, rescans on one shared socket. If the aGate has stopped answering on the session, a call now waits one extra timeout before it reconnects.
+
 ### Documentation
 - The two hardware screen captures in `docs/NON_SUNSPEC_DESIGN.md` §5, taken on the reference aGate with 0.20.1: a 17000 charge of 1000 W to 95 % and the screen after `r` (release).
 
