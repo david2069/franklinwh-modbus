@@ -24,6 +24,7 @@ def ctrl():
 
 
 def test_failed_reconnect_drops_device_and_models(ctrl):
+    ctrl.dev.client.connect.side_effect = OSError('host unreachable')   # the reopen fails (#205)
     with patch('franklinwh_modbus.controller.SunSpecModbusClientDeviceTCP',
                side_effect=OSError('host unreachable'), create=True), \
          patch('franklinwh_modbus.controller.time.sleep'):

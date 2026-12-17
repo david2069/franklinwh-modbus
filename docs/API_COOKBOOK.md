@@ -29,10 +29,10 @@ finally:
 |---|---|---|
 | `connect()` | Opens the TCP session, scans for the "SunS" marker and models, and reads the M702 power ratings. **Never writes** (since 0.9.6). | No |
 | `FranklinWHController(..., persistent=True)` | One connection, one request at a time: every call shares one socket under a lock, so threads can share a controller. `persistent=False` opens one socket per call (all of that call's requests share it) and closes it when the call returns, so another Modbus client can use the aGate between calls (it takes one client at a time). That is one TCP connection per library call, not per operation: for several calls in a row, use `persistent=True` for the span and then `disconnect()`. `connect()` (the scan) is one connection in both modes, and `disconnect()` never opens one (#201). | No |
-| `ctrl.link_stats()` | TCP counters since the controller was created: `connect_attempts`, `connections_opened`, `connect_failures`, `timeouts`, `reconnects` (each a rescan). For callers that budget connections to the aGate; the policy is the caller's. | No |
+| `ctrl.link_stats()` | TCP counters since the controller was created: `connect_attempts`, `connections_opened`, `connect_failures`, `timeouts`, `reconnects` (`reconnect()` calls; a slow reply is first retried on the same socket, so it does not count here). For callers that budget connections to the aGate; the policy is the caller's. | No |
 | `disconnect()` | Closes the session. | No |
 | `is_connected()` | Reads the "SunS" marker to check the link. | No |
-| `reconnect()` | Closes and reopens the session and rescans. | No |
+| `reconnect(rescan=False)` | Closes and reopens the session, keeping the scanned models: one TCP connection, no reads. Rescans with `rescan=True`, when no models were scanned, or when the reopen fails. `connect()` always rescans. | No |
 | `data_age_s`, `consecutive_failures`, `last_error` | Link health: seconds since the last good read, failed reads in a row, and the last error. | No |
 
 ---
@@ -310,7 +310,7 @@ try:
     ctrl.read_registers(40000, 2)
 except ModbusExceptionError as e:     # the aGate refused: e.code (2 = illegal address)
     print(e.code, e.address, e.count)
-except ModbusIOError as e:            # no usable reply (after one reconnect and retry)
+except ModbusIOError as e:            # no usable reply (after a retry on the same socket and one reconnect)
     print(e)
 ```
 

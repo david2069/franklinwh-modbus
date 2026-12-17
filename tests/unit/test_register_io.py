@@ -42,6 +42,8 @@ class _Handler(socketserver.BaseRequestHandler):
                 continue
             if addr in srv.delay:
                 time.sleep(srv.delay[addr])   # a late reply (#191)
+                if srv.delay_once:            # only the first request is slow (#205)
+                    del srv.delay[addr]
             if addr in srv.cut_frame:
                 # Half a reply, then nothing: the stream is cut part-way (#191)
                 self.request.sendall(struct.pack('>HHH', tid, 0, 9)[:5])
@@ -109,6 +111,7 @@ def server():
     srv.refuse_writes = set()   # addresses answered with exception 3
     srv.ignore_writes = set()   # addresses that accept a write but keep their value
     srv.delay = {}              # address -> seconds before the reply (#191)
+    srv.delay_once = False      # drop the delay after one slow reply (#205)
     srv.tids = []
     srv.cut_frame = set()       # addresses answered with half a header (#191)
     srv.stale_frame = False     # send a reply with the wrong transaction ID first (#191)

@@ -5,9 +5,9 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from sunspec2.modbus.modbus import ModbusClientError, ModbusClientTCP
+from sunspec2.modbus.modbus import ModbusClientError, ModbusClientTCP, ModbusClientTimeout
 
-from franklinwh_modbus import FranklinWHController, ModbusExceptionError
+from franklinwh_modbus import FranklinWHController, ModbusExceptionError, ModbusIOError
 from tests.unit.test_register_io import server  # noqa: F401  (fixture)
 
 
@@ -80,6 +80,7 @@ def test_non_transport_errors_do_not_reconnect(error):
                                    BrokenPipeError(), TimeoutError()])
 def test_transport_errors_reconnect(error):
     c = _bare_ctrl()
+    c.dev.client.socket = None        # closed: a timeout here is not a clean one (#205)
     op = MagicMock(side_effect=[error, 'ok'])
     with patch.object(c, 'reconnect', return_value=True) as rc:
         assert c._with_retry(op) == 'ok'
@@ -196,3 +197,143 @@ def test_disconnect_does_not_open_a_socket(server, persistent):
     ctrl.disconnect()
     assert server.connections == 1
     assert ctrl.link_stats()['connect_attempts'] == 1
+
+
+# #205: a clean timeout retries on the same socket; reconnect() is one connection
+
+@pytest.mark.parametrize('error', [TimeoutError(), ModbusClientTimeout('Response timeout')])
+def test_clean_timeout_retries_on_the_same_socket(error):
+    c = _bare_ctrl()
+    sock = c.dev.client.socket
+    op = MagicMock(side_effect=[error, 'ok'])
+    with patch.object(c, 'reconnect') as rc:
+        assert c._with_retry(op) == 'ok'
+    rc.assert_not_called()
+    assert op.call_count == 2 and c.dev.client.socket is sock
+
+
+def test_wrapped_timeout_retries_on_the_same_socket():
+    c = _bare_ctrl()
+    try:
+        raise ModbusIOError('read 40000 x2: Response timeout', 40000, 2) from ModbusClientTimeout('t')
+    except ModbusIOError as e:
+        wrapped = e
+    with patch.object(c, 'reconnect') as rc:
+        assert c._with_retry(MagicMock(side_effect=[wrapped, 'ok'])) == 'ok'
+    rc.assert_not_called()
+
+
+def test_second_timeout_reconnects():
+    c = _bare_ctrl()
+    op = MagicMock(side_effect=[TimeoutError(), TimeoutError(), 'ok'])
+    with patch.object(c, 'reconnect', return_value=True) as rc:
+        assert c._with_retry(op) == 'ok'
+    rc.assert_called_once()
+    assert op.call_count == 3
+
+
+def test_timeouts_give_up_after_one_reconnect():
+    c = _bare_ctrl()
+    op = MagicMock(side_effect=TimeoutError())
+    with patch.object(c, 'reconnect', return_value=True) as rc:
+        with pytest.raises(TimeoutError):
+            c._with_retry(op)
+    rc.assert_called_once()
+    assert op.call_count == 3          # first try, same socket, after the reconnect
+
+
+def test_earlier_timeout_in_context_is_not_a_timeout():
+    # BrokenPipeError raised while handling an old timeout: not a clean timeout
+    c = _bare_ctrl()
+    try:
+        try:
+            raise TimeoutError()
+        except TimeoutError:
+            raise BrokenPipeError()
+    except BrokenPipeError as e:
+        err = e
+    with patch.object(c, 'reconnect', return_value=True) as rc:
+        assert c._with_retry(MagicMock(side_effect=[err, 'ok'])) == 'ok'
+    rc.assert_called_once()
+
+
+@pytest.mark.parametrize('persistent', [True, False])
+def test_reconnect_rescan_is_one_connection(persistent):
+    # no scanned models: reconnect() rescans, on one connection
+    c = _bare_ctrl()
+    c.persistent = persistent
+    c.dev = None
+    c.base_address = 50000
+    dev = _counting_device()
+    dev.base_addr_list = [40000, 0, 50000]
+    with _use_device(c, dev), patch('franklinwh_modbus.controller.time.sleep'):
+        assert c.reconnect() is True
+    assert dev.connects.call_count == 1
+    dev.scan.assert_called_once_with(connect=False)
+    assert dev.base_addr_list == [50000, 40000, 0]
+    assert c.link_stats()['reconnects'] == 1
+
+
+def test_read_registers_retries_a_slow_reply_on_the_same_socket(server):
+    ctrl = _ctrl(server, persistent=True)
+    ctrl.read_registers(15100, 1)             # opens the socket
+    ctrl.dev.client.timeout = 0.3
+    ctrl.dev.client.socket.settimeout(0.3)
+    server.delay_once = True
+    server.delay[15507] = 0.45
+    assert ctrl.read_registers(15507, 3) == [2, 8, 15]
+    assert server.connections == 1
+    stats = ctrl.link_stats()
+    assert stats['timeouts'] == 1 and stats['stale_replies'] == 1
+
+
+def _scanned_ctrl():
+    c = _bare_ctrl()
+    c.dev = _counting_device()
+    c.dev.client.socket = object()
+    c.models = {1: 'm1', 704: 'm704'}
+    return c
+
+
+def test_reconnect_reopens_and_keeps_the_models():
+    c = _scanned_ctrl()
+    dev, models = c.dev, c.models
+    with patch('franklinwh_modbus.controller.time.sleep'):
+        assert c.reconnect() is True
+    assert c.dev is dev and c.models is models
+    dev.client.disconnect.assert_called_once()
+    assert dev.connects.call_count == 1
+    dev.scan.assert_not_called()
+    assert c.link_stats()['reconnects'] == 1
+
+
+def test_reconnect_rescan_true_rescans():
+    c = _scanned_ctrl()
+    new = _counting_device()
+    with _use_device(c, new), patch('franklinwh_modbus.controller.time.sleep'):
+        assert c.reconnect(rescan=True) is True
+    assert c.dev is new
+    new.scan.assert_called_once_with(connect=False)
+    assert new.connects.call_count == 1
+
+
+def test_reconnect_rescans_when_the_reopen_fails():
+    c = _scanned_ctrl()
+    c.dev.connects.side_effect = OSError('refused')
+    new = _counting_device()
+    with _use_device(c, new), patch('franklinwh_modbus.controller.time.sleep'):
+        assert c.reconnect() is True
+    assert c.dev is new
+    new.scan.assert_called_once_with(connect=False)
+    assert c.link_stats()['reconnects'] == 1
+
+
+def test_slow_replies_recover_without_a_rescan():
+    # two timeouts in a row: one reconnect, which keeps the models (G1 2026-12-17)
+    c = _scanned_ctrl()
+    dev = c.dev
+    op = MagicMock(side_effect=[TimeoutError(), TimeoutError(), 'ok'])
+    with patch('franklinwh_modbus.controller.time.sleep'):
+        assert c._with_retry(op) == 'ok'
+    dev.scan.assert_not_called()
+    assert c.dev is dev and c.link_stats()['reconnects'] == 1
